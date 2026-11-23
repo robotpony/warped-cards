@@ -14,7 +14,7 @@ public enum CribMazeGame: GameRules {
     public static let gameID = "crib-maze"
     public static var rulesVersion: String { MatchTurn.rulesVersion }
     /// Keep in step with `specVersion` in cribbage/minigames/spec.json (spec.test.js checks it).
-    public static let specVersion = 19
+    public static let specVersion = 20
 
     /// The config files, plus who deals first. Encoded flat, so a record's config reads like the files.
     public struct Config: Codable, Sendable, Equatable {
@@ -74,7 +74,8 @@ public enum CribMazeGame: GameRules {
     public enum Stage: Sendable {
         /// Before the first hand.
         case ready
-        /// The deal: your 6, the bot's 6, the starter, and the bot's throw (its best classic keep).
+        /// The deal: your 6 (5 with 3 players), each bot's, the starter, and seat 1's throw (its best
+        /// classic keep; seat 2's is found the same way at the discard).
         case dealing(Dealt, botThrown: [Card], options: HandOptions)
         case playing(MatchTurn)
         /// The hand's maze phase, after its last grid turn (a game around the maze).
@@ -123,7 +124,7 @@ public enum CribMazeGame: GameRules {
     public enum Action: Sendable, Equatable {
         /// Starts the next hand (the app sends it, with its settings).
         case startHand(HandOptions)
-        /// The player's 2 cards for the crib, and (r24) the 4 they keep, in the order they sorted
+        /// The player's 2 cards for the crib (1 with 3 players), and (r24) the 4 they keep, in the order they sorted
         /// them, which is the order they lie along the hand row. Without `kept`, the dealt order.
         case discard(thrown: [CardRef], kept: [CardRef]? = nil)
         case match(MatchAction)
@@ -134,8 +135,10 @@ public enum CribMazeGame: GameRules {
     public enum Event: Sendable, Equatable {
         case gameStart(hands: Int, shared: Bool, firstDealer: Bool, deckSize: Int)
         case handStart(hand: Int, seed: String, dealer: Bool, deckSize: Int, options: HandOptions)
-        case deal(player: [CardRef], bot: [CardRef], starter: CardRef)
-        case discard(kept: [CardRef], thrown: [CardRef], botKept: [CardRef], botThrown: [CardRef])
+        /// With 3 players, also seat 2's 5 (`bot2`) and the card dealt face down to the crib.
+        case deal(player: [CardRef], bot: [CardRef], starter: CardRef, bot2: [CardRef]? = nil, crib: CardRef? = nil)
+        /// With 3 players, also seat 2's kept 4 and its throw.
+        case discard(kept: [CardRef], thrown: [CardRef], botKept: [CardRef], botThrown: [CardRef], bot2Kept: [CardRef]? = nil, bot2Thrown: [CardRef]? = nil)
         case match(MatchEvent)
         case handEnd(result: TurnResult)
         case gameEnd(hands: Int, steps: Int)
@@ -175,10 +178,11 @@ public enum CribMazeGame: GameRules {
             dice.reseed(g.turnSeed)
             var ev: [Event] = [.handStart(hand: g.turn, seed: String(g.turnSeed), dealer: g.dealer, deckSize: g.deck.count, options: o)]
             if o.deal && o.fixedHand == nil {
-                let dealt = Deal.deal(dice: &dice, deck: g.deck.cards, botDeck: g.botDeck?.cards)
+                let dealt = Deal.deal(dice: &dice, deck: g.deck.cards, botDeck: g.botDeck?.cards, players: g.seats)
                 let botThrown = Deal.classicKeep(dealt.bot, scoring: state.config.files.rules.scoring).thrown
                 state.stage = .dealing(dealt, botThrown: botThrown, options: o)
-                ev.append(.deal(player: dealt.player.map(CardRef.init), bot: dealt.bot.map(CardRef.init), starter: CardRef(dealt.starter)))
+                ev.append(.deal(player: dealt.player.map(CardRef.init), bot: dealt.bot.map(CardRef.init), starter: CardRef(dealt.starter),
+                                bot2: dealt.bot2?.map(CardRef.init), crib: dealt.crib.map(CardRef.init)))
             } else {
                 let setup = g.setup(fixedHand: o.fixedHand, fixedStarter: o.fixedStarter, warned: o.warned)
                 state.botTurns = []
@@ -189,29 +193,38 @@ public enum CribMazeGame: GameRules {
         case (.discard(let thrown, let kept), .dealing(let dealt, let botThrown, let o)):
             let ids = thrown.map(\.id)
             let cards = ids.compactMap { id in dealt.player.first { $0.id == id } }
-            guard cards.count == 2, Set(ids).count == 2 else { throw IllegalAction("throw 2 of your 6 cards to the crib") }
+            let throwing = dealt.player.count - 4
+            guard cards.count == throwing, Set(ids).count == throwing else {
+                throw IllegalAction(throwing == 1 ? "throw 1 of your 5 cards to the crib" : "throw 2 of your 6 cards to the crib")
+            }
             var keep = dealt.player.filter { !ids.contains($0.id) }
             if let k = kept {
                 let order = k.compactMap { r in keep.first { $0.id == r.id } }
-                guard order.count == 4, Set(order.map(\.id)).count == 4 else { throw IllegalAction("kept must be the other 4 of your 6, each once") }
+                guard order.count == 4, Set(order.map(\.id)).count == 4 else { throw IllegalAction("kept must be the other 4 of your \(dealt.player.count), each once") }
                 keep = order
             }
             let botKeep = dealt.bot.filter { c in !botThrown.contains { $0.id == c.id } }
-            var ev: [Event] = [.discard(kept: keep.map(CardRef.init), thrown: cards.map(CardRef.init), botKept: botKeep.map(CardRef.init), botThrown: botThrown.map(CardRef.init))]
+            let bot2 = dealt.bot2.map { Deal.classicKeep($0, scoring: state.config.files.rules.scoring) }
+            let thrownBy = [cards, botThrown] + (bot2.map { [$0.thrown] } ?? [])
+            let keeps = [botKeep] + (bot2.map { [$0.keep] } ?? [])
+            var ev: [Event] = [.discard(kept: keep.map(CardRef.init), thrown: cards.map(CardRef.init), botKept: botKeep.map(CardRef.init), botThrown: botThrown.map(CardRef.init),
+                                        bot2Kept: bot2?.keep.map(CardRef.init), bot2Thrown: bot2?.thrown.map(CardRef.init))]
             state.kept = [keep]
             state.botTurns = []
             if state.seatCount >= 2 {
-                // Bots play their own grid turns first, each from its own seed, then the player's
-                // turn starts again from the hand's.
-                let laid = botKeep.sorted { $0.id < $1.id }
-                state.kept.append(laid)
-                let setup = state.game.botSetup(seat: 1, dealt: dealt, thrown: cards, botThrown: botThrown, botKept: laid)
-                let b = botGridTurn(seat: 1, setup: setup, state: state, dice: &dice)
-                state.botTurns.append(b)
-                ev.append(botTurnEvent(b))
+                // Bots play their own grid turns first, in seat order, each from its own seed, then
+                // the player's turn starts again from the hand's.
+                for seat in 1..<min(state.seatCount, dealt.seats.count) {
+                    let laid = keeps[seat - 1].sorted { $0.id < $1.id }
+                    state.kept.append(laid)
+                    let setup = state.game.botSetup(seat: seat, dealt: dealt, thrown: thrownBy, kept: laid)
+                    let b = botGridTurn(seat: seat, setup: setup, state: state, dice: &dice)
+                    state.botTurns.append(b)
+                    ev.append(botTurnEvent(b))
+                }
                 dice.reseed(state.game.turnSeed)
             }
-            ev += startTurn(state.game.setup(dealt: dealt, thrown: cards, botThrown: botThrown, kept: keep, warned: o.warned), o, &state, &dice)
+            ev += startTurn(state.game.setup(dealt: dealt, thrown: thrownBy, kept: keep, warned: o.warned), o, &state, &dice)
             return ev
         case (.match(let a), .playing(var t)):
             t.dice = dice
@@ -314,6 +327,7 @@ extension CribMazeGame {
     /// Every grid turn of the hand is over: deck changes apply (the player's, then each bot's), and
     /// each seat's sets and counts become its plays for the maze.
     static func finishGrid(_ t: MatchTurn, _ state: inout State, _ dice: inout Dice) -> [Event] {
+        let dealerSeat = state.game.dealerSeat
         let r = state.game.finish(t, events: state.turnEvents, bots: state.botTurns.map { ($0.seat, $0.turn, $0.events) })
         var ev: [Event] = []
         state.plays = []
@@ -328,8 +342,7 @@ extension CribMazeGame {
             let jokers = [state.game.tray] + state.game.botTrays
             let steps = [r.steps] + state.botTurns.map(\.turn.state.steps)
             m.dice = dice
-            let dealerSeat = r.dealer || m.tokens.count < 2 ? 0 : 1
-            ev += m.startHand(r.turn, dealer: dealerSeat, plays: state.plays, kept: state.kept, jokers: jokers, gridSteps: steps).map(Event.maze)
+            ev += m.startHand(r.turn, dealer: dealerSeat < m.tokens.count ? dealerSeat : 0, plays: state.plays, kept: state.kept, jokers: jokers, gridSteps: steps).map(Event.maze)
             dice = m.dice
             state.maze = m
             state.stage = .maze(t)
@@ -426,8 +439,8 @@ extension CribMazeGame.Event: Codable {
     private enum Own: Codable {
         case gameStart(hands: Int, shared: Bool, firstDealer: Bool, deckSize: Int)
         case handStart(hand: Int, seed: String, dealer: Bool, deckSize: Int, options: CribMazeGame.HandOptions)
-        case deal(player: [CardRef], bot: [CardRef], starter: CardRef)
-        case discard(kept: [CardRef], thrown: [CardRef], botKept: [CardRef], botThrown: [CardRef])
+        case deal(player: [CardRef], bot: [CardRef], starter: CardRef, bot2: [CardRef]?, crib: CardRef?)
+        case discard(kept: [CardRef], thrown: [CardRef], botKept: [CardRef], botThrown: [CardRef], bot2Kept: [CardRef]?, bot2Thrown: [CardRef]?)
         case handEnd(result: TurnResult)
         case gameEnd(hands: Int, steps: Int)
         case botTurn(seat: Int, steps: Int, best: Int?, tier: String?, prize: String?, made: [CardRef], burned: [CardRef], tray: [String: Int])
@@ -441,8 +454,8 @@ extension CribMazeGame.Event: Codable {
         switch try Own(from: decoder) {
         case .gameStart(let h, let s, let f, let d): self = .gameStart(hands: h, shared: s, firstDealer: f, deckSize: d)
         case .handStart(let h, let s, let d, let n, let o): self = .handStart(hand: h, seed: s, dealer: d, deckSize: n, options: o)
-        case .deal(let p, let b, let s): self = .deal(player: p, bot: b, starter: s)
-        case .discard(let k, let t, let bk, let bt): self = .discard(kept: k, thrown: t, botKept: bk, botThrown: bt)
+        case .deal(let p, let b, let s, let b2, let c): self = .deal(player: p, bot: b, starter: s, bot2: b2, crib: c)
+        case .discard(let k, let t, let bk, let bt, let b2k, let b2t): self = .discard(kept: k, thrown: t, botKept: bk, botThrown: bt, bot2Kept: b2k, bot2Thrown: b2t)
         case .handEnd(let r): self = .handEnd(result: r)
         case .gameEnd(let h, let s): self = .gameEnd(hands: h, steps: s)
         case .botTurn(let a, let b, let c, let d, let e, let f, let g, let h): self = .botTurn(seat: a, steps: b, best: c, tier: d, prize: e, made: f, burned: g, tray: h)
@@ -457,8 +470,8 @@ extension CribMazeGame.Event: Codable {
         case .maze(let e): try e.encode(to: encoder); return
         case .gameStart(let h, let s, let f, let d): own = .gameStart(hands: h, shared: s, firstDealer: f, deckSize: d)
         case .handStart(let h, let s, let d, let n, let o): own = .handStart(hand: h, seed: s, dealer: d, deckSize: n, options: o)
-        case .deal(let p, let b, let s): own = .deal(player: p, bot: b, starter: s)
-        case .discard(let k, let t, let bk, let bt): own = .discard(kept: k, thrown: t, botKept: bk, botThrown: bt)
+        case .deal(let p, let b, let s, let b2, let c): own = .deal(player: p, bot: b, starter: s, bot2: b2, crib: c)
+        case .discard(let k, let t, let bk, let bt, let b2k, let b2t): own = .discard(kept: k, thrown: t, botKept: bk, botThrown: bt, bot2Kept: b2k, bot2Thrown: b2t)
         case .handEnd(let r): own = .handEnd(result: r)
         case .gameEnd(let h, let s): own = .gameEnd(hands: h, steps: s)
         case .botTurn(let a, let b, let c, let d, let e, let f, let g, let h): own = .botTurn(seat: a, steps: b, best: c, tier: d, prize: e, made: f, burned: g, tray: h)

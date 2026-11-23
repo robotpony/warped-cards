@@ -1,6 +1,6 @@
 # Porting
 
-Status: draft 2, 2026-11-17. Spec 19, rules r28, Apple build 0.23.1.
+Status: draft 2, 2026-11-22. Spec 20, rules r28, Apple build 0.24.0.
 
 ## Summary
 

@@ -2,6 +2,21 @@
 
 Spec changes, newest first: what a port has to change to stay in step (PORTING.md › Versions). The spec version is `specVersion` in [spec.json](cribbage/minigames/spec.json). Each platform's builds have their own changelog, such as [apps/apple/CHANGELOG.md](apps/apple/CHANGELOG.md).
 
+## spec 20 — 2026-11-22
+
+Rules unchanged (r28).
+
+### Added
+
+- The 3-player deal (engine.md › The deal): in a game around the maze with two bots, 5 cards each, 1 thrown each and 1 dealt face down to the crib, and both bots play their own grid turns, seat 1 then seat 2. The `discard` action throws 1 card with 3 players.
+- `deal` gains `bot2` and `crib`, and `discard` gains `bot2Kept` and `bot2Thrown`, written only with 3 players; 2-player records are unchanged.
+- The deal passes round the seats (seat + 1, wrapping): with 3 players, seat 0, 1 and 2 each deal in turn, and the maze's dealer is the hand's dealing seat.
+- A golden record with 3 players, `maze11-3p.jsonl`.
+
+### Changed
+
+- The golden records are re-recorded: headers only.
+
 ## spec 19 — 2026-11-17
 
 Rules unchanged (r28).

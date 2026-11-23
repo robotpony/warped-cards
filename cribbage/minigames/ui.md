@@ -1,6 +1,6 @@
 # Crib RPG: UI Spec
 
-Status: draft 5, 2026-11-17, spec 19, from the beta app at 0.23.1, rules r28
+Status: draft 6, 2026-11-22, spec 20, from the beta app at 0.24.0, rules r28
 
 ## Summary
 
@@ -622,7 +622,7 @@ Source: `GameSession.swift` (send, commit, describe, show).
 
 ## Scene: Deal
 
-Before each turn (with the Deal setting on and a random hand), you're dealt 6 and throw 2 to the crib. It is untimed and covers the whole phone.
+Before each turn (with the Deal setting on and a random hand), you're dealt 6 and throw 2 to the crib; in a maze game with 2 bots, you're dealt 5 and throw 1 (from spec 20). It is untimed and covers the whole phone.
 
 ### Layout
 
@@ -646,34 +646,52 @@ Deal (full phone, 24 pt side padding, 36 pt top)
   [ Pick 2 for the crib ]
 ```
 
+With 2 bots (the 3-player deal):
+
+```
+Deal, 3 players
+
+  BOT 1 · DEALS ................ BOT 2
+    5 card backs, 44 pt, fanned    5 card backs, 44 pt, fanned
+
+  BOT 1'S CRIB (violet)
+    [your slot] [Bot 1's] [Bot 2's] [face down] ...... [deck, starter on top]
+
+  Bot 1 deals. Drag to sort, tap 1 for its crib. ... (Hint)
+
+  your 5 cards, 70 pt, fanned like a held hand
+
+  [ Pick 1 for the crib ]
+```
+
 | Part | Look |
 |---|---|
 | Header | "TURN n OF 3", 10 pt bold at 60%; after turn 1, "n steps so far" at the right, 12 pt |
 | Deck panel | Compact (see Turn summary › The deck) |
-| Bot's cards | Card backs 44 pt wide, overlapping by 18 pt, each turned 3° more than the last. Labelled "BOT" or "BOT · DEALS" |
-| Crib slots | 54 pt cards. Empty slots are dashed `gold` outlines at 45% on `panel` at 60%; the bot's empty slots are at 50% |
+| Bot's cards | Card backs 44 pt wide, overlapping by 18 pt, each turned 3° more than the last, the third card upright. Labelled "BOT" or "BOT · DEALS". With 2 bots, a group each, 24 pt apart: "BOT 1" and "BOT 2", with " · DEALS" on the dealer's |
+| Crib slots | 54 pt cards: yours, then each bot's. Empty slots are dashed `gold` outlines at 45% on `panel` at 60%; the bots' empty slots are at 50%. With 2 bots, a fourth slot holds the card dealt face down to the crib, a card back from the deal on. The tag over them names the crib's owner: "YOUR CRIB" (gold), or "BOT'S CRIB", "BOT 1'S CRIB" or "BOT 2'S CRIB" (violet) |
 | Deck | A card back, 54 pt; the starter turns up on it, tagged "STARTER" |
-| Hint row | At least 44 pt tall. Before a hint: "You deal. Drag to sort, tap 2 for your crib." or "The bot deals. Drag to sort, tap 2 for its crib.", 14 pt at 80%, and a "Hint" capsule button. With a hint: a `panel` box with a `gold` border at 60%, a gold light bulb and the principle's line |
+| Hint row | At least 44 pt tall. Before a hint: "You deal. Drag to sort, tap 2 for your crib." or "The bot deals. Drag to sort, tap 2 for its crib." (with 2 bots, "Bot 1 deals" or "Bot 2 deals", and "tap 1"), 14 pt at 80%, and a "Hint" capsule button. With a hint: a `panel` box with a `gold` border at 60%, a gold light bulb and the principle's line |
 | Your hand | 70 pt cards, overlapping by 18 pt (4 pt once 4 or fewer are left), each turned 5° from the middle around its bottom edge, and dropped into a gentle arc (3 pt × distance from the middle, squared) |
-| Button | Full width, 12 pt padding, 16 pt semibold. Grey ("Pick 2 for the crib", then "Pick 1 more for the crib") until 2 are picked, then `gold` "Score the hand", then "Cutting the starter…" |
+| Button | Full width, 12 pt padding, 16 pt semibold. Grey ("Pick 2 for the crib", then "Pick 1 more for the crib"; with 2 bots, "Pick 1 for the crib") until they're picked, then `gold` "Score the hand", then "Cutting the starter…" |
 
 ### States and input
 
 ```
 Deal states
 
-  Dealing in ...... 12 cards, one at a time
+  Dealing in ...... 12 cards (16 with 2 bots), one at a time
   Picking ......... tap cards to and from the crib, drag to sort; untimed
   Hinted .......... a hint shows (asked, or after a pause)
   Throwing ........ the bot throws, the starter turns
   Done ............ the match turn starts
 ```
 
-- Dealing in: 12 cards, one every 90 ms, alternating, the bot's first. Each springs in over 300 ms with a light bounce: the bot's rise from 60 pt below, yours drop from 200 pt above. The bot always gets the first card, whoever deals (see Gaps).
-- Picking: tap a card in your hand to throw it to the next empty crib slot; tap a card in a crib slot to take it back. Each move is a 250 ms snappy slide between the two places. A third card can't be picked. Input is open during the deal-in.
+- Dealing in: 12 cards, one every 90 ms, alternating, the bot's first. With 2 bots, 16: round the table, Bot 1, Bot 2, then you, five times, then the crib's face-down card, which drops from 60 pt above. Each springs in over 300 ms with a light bounce: the bot's rise from 60 pt below, yours drop from 200 pt above. The bot always gets the first card, whoever deals (see Gaps).
+- Picking: tap a card in your hand to throw it to the next empty crib slot; tap a card in a crib slot to take it back. Each move is a 250 ms snappy slide between the two places. A third card can't be picked (a second, with 2 bots). Input is open during the deal-in.
 - Sorting (r24): drag a card in your hand sideways, at least 6 pt. It follows the pointer, lifted 10 pt, scaled 1.06 from its bottom edge, upright, and drawn above the others. On release it moves to the place nearest where it was dropped: its place plus the drag's distance over the card pitch (52 pt with 5 or 6 cards, 66 pt with 4 or fewer), rounded, held to the hand. The cards settle with the 250 ms snappy slide. A card taken back from the crib goes to the right end. The 4 you keep lie along the hand row in this order (h0 on the left), sent as the `discard` action's `kept`. Sorting counts as a change for the hint's 8 s pause.
 - Hint: one principle about your deal, never which cards to throw. It shows after 8 s (hard-coded) without a pick or unpick, if the Hints setting is on, or at once on "Hint". The cards it's about blink a gold ring. Once shown it stays for the deal. The hint is picked from `hints.json` › `discard` (config: each principle's worth and `minWorth`). If you ask and nothing stands out, a toast says "Nothing stands out: keep cards that work together". The principles' lines are in the engine (`Principles`), for example "Keep your 5s: every ten-card on the grid makes 15 with them."
-- Throwing: tap "Score the hand" with 2 picked. Picking locks. The bot's 2 cards fly face down into its crib slots (450 ms spring); 550 ms later the starter turns up on the deck (400 ms spring with a bounce, scaling up from 60%); 900 ms later the match turn starts. 1,450 ms in all. Nothing here is skippable.
+- Throwing: tap "Score the hand" with 2 picked (1 with 2 bots). Picking locks. The bots' cards fly face down into their crib slots (450 ms spring); 550 ms later the starter turns up on the deck (400 ms spring with a bounce, scaling up from 60%); 900 ms later the match turn starts. 1,450 ms in all. Nothing here is skippable.
 
 Source: `MatchTurnView.swift` (DealView), `GameSession.swift` (togglePick, moveHeld, showHint, watchHint, throwToCrib), `Hints.swift`.
 
@@ -864,7 +882,7 @@ A tap on the header or footer opens the settings in a panel anchored above the f
 
 | Tab | Contents |
 |---|---|
-| Game | Toggles: you deal the first turn; the timer (with its seconds from config); the deal; hints; maze game (next new game), with the bot's maze style from `bots.json` › maze. Hand: Random or Strong (4♥ 5♣ 6♦ J♠, starter 5♠). A seed field (shows this turn's seed; type one and press Return, or blank for random) and "New game". The last score's lines, edge power, left over and steps. "This turn": the newest 8 feed lines, or "Drag across 2 to N touching cards." |
+| Game | Toggles: you deal the first turn; the timer (with its seconds from config); the deal; hints; maze game (next new game), with Bots: 1, or 2 for the 3-player deal (next new game), and the bots' maze style from `bots.json` › maze. Hand: Random or Strong (4♥ 5♣ 6♦ J♠, starter 5♠). A seed field (shows this turn's seed; type one and press Return, or blank for random) and "New game". The last score's lines, edge power, left over and steps. "This turn": the newest 8 feed lines, or "Drag across 2 to N touching cards." |
 | Advanced | Card budget: Whole stock, 12, 16, 24 (next turn). Shared deck (next game), with an explanation. In the beta, "Show the game record" (reveals the record file). A short how to play |
 | Animation | "Play each score's breakdown (tap to skip)". Speed: Slow (1.2 s), Medium (0.9 s), Quick (0.6 s), Practised (0.4 s). In the beta, Diagnostics: slow motion (5× slower), frames per second, hitches during moves, the worst frame, and a reset |
 
@@ -918,7 +936,7 @@ These exist only in the beta (Noddy Yookerspiel). The release app (Crib RPG) has
 
 - Records: every game is written as a GameRecord file under the app's data folder, `Records/<YYYY-MM-DD>/<time>-crib-maze.jsonl` (ARCHITECTURE.md › GameRecord). Writing starts at the player's first choice, so a game opened and left leaves no file. The deal's hint is kept as a `deal_hint` note.
 - Diagnostics: slow motion and the frame meter (see Settings panel). A hitch is a frame that took over 1.5 times the display's frame time while something was moving.
-- Command-line modes: `--snapshot <png>` renders the play screen (or the deal, or a breakdown's last frame) to an image and quits, with options to pick a seed, a turn, traces, a selection, an armed joker and more. `--demo [--slow]` has the medium bot play turn after turn with full animation and no waiting for taps, for profiling. `--saira` uses Saira Semi Condensed, as Crib RPG does (Type); it works with the other modes. Snapshots also take `--info <topic>`, `--pop <cells> [--bomb]`, `--stage N` (a breakdown stopped at its Nth wait), `--opening hand|crib` (the opening count over the empty board, at its hold or its `--stage`), `--intro` (the grid intro card over the empty board), `--strong` (the strong preset hand, 4♥ 5♣ 6♦ J♠ with the 5♠, whose 17 wins an opening bonus), `--settings` and `--toast` (toasts are hidden otherwise). `--maze` plays a maze game (`--bots` shoots the bots' turns before your first grid turn): `--hand H` and `--acts K` play on with bots in both seats, `--until duel|hazard|card|end` stops at that cue, `--summary` shoots the hand's summary, `--select I --mode close|flip|bomb|burn` a picked play or armed joker, `--tip CELL` a tip card, and `--frames N --every MS` shoots N frames of the game playing on in real time. `apps/apple/scripts/reference.sh` uses them to shoot the reference set in `docs/images/reference/`, which other builds match. `--film <file.mp4> --cue deal|opening|fill|trace|breakdown|bomb` (with `--fill <pattern>` for the fill cue) films a cue at 5x slow motion from an offscreen window (only the opening cue plays the opening count; the others start from the dealt board); `reference.sh --motion` films all five into `docs/images/reference/motion/`.
+- Command-line modes: `--snapshot <png>` renders the play screen (or the deal, or a breakdown's last frame) to an image and quits, with options to pick a seed, a turn, traces, a selection, an armed joker and more. `--demo [--slow]` has the medium bot play turn after turn with full animation and no waiting for taps, for profiling. `--saira` uses Saira Semi Condensed, as Crib RPG does (Type); it works with the other modes. Snapshots also take `--info <topic>`, `--pop <cells> [--bomb]`, `--stage N` (a breakdown stopped at its Nth wait), `--opening hand|crib` (the opening count over the empty board, at its hold or its `--stage`), `--intro` (the grid intro card over the empty board), `--strong` (the strong preset hand, 4♥ 5♣ 6♦ J♠ with the 5♠, whose 17 wins an opening bonus), `--settings` and `--toast` (toasts are hidden otherwise). `--two-bots` makes a maze game with 2 bots and the 3-player deal; with `--deal` it shoots the deal screen. `--maze` plays a maze game (`--bots` shoots the bots' turns before your first grid turn): `--hand H` and `--acts K` play on with bots in both seats, `--until duel|hazard|card|end` stops at that cue, `--summary` shoots the hand's summary, `--select I --mode close|flip|bomb|burn` a picked play or armed joker, `--tip CELL` a tip card, and `--frames N --every MS` shoots N frames of the game playing on in real time. `apps/apple/scripts/reference.sh` uses them to shoot the reference set in `docs/images/reference/`, which other builds match. `--film <file.mp4> --cue deal|opening|fill|trace|breakdown|bomb` (with `--fill <pattern>` for the fill cue) films a cue at 5x slow motion from an offscreen window (only the opening cue plays the opening count; the others start from the dealt board); `reference.sh --motion` films all five into `docs/images/reference/motion/`.
 
 Source: `Beta/Recording.swift`, `Beta/Snapshot.swift`, `Motion.swift`.
 

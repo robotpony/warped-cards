@@ -584,9 +584,11 @@ struct SidePanel: View {
                 Toggle("\(session.config?.rules.match.timerSeconds ?? 180) s timer", isOn: $session.settings.timer)
                 Toggle("Deal: pick your crib cards first", isOn: $session.settings.deal)
                 Toggle("Hints when you're stuck", isOn: $session.settings.hints)
-                // maze.md: whole games around the maze, against one bot. Takes effect at the next new game.
+                // maze.md: whole games around the maze, against 1 or 2 bots. Takes effect at the next new game.
                 Toggle("Maze game (next new game)", isOn: $session.settings.mazeGame)
-                Picker("Bot's maze style", selection: $session.settings.mazeStyle) {
+                Picker("Bots (next new game)", selection: $session.settings.bots) { Text("1").tag(1); Text("2 (5 cards each)").tag(2) }
+                    .disabled(!session.settings.mazeGame)
+                Picker("Bots' maze style", selection: $session.settings.mazeStyle) {
                     ForEach((session.config?.bots.maze?.styles ?? []).map(\.id), id: \.self) { Text($0.capitalized).tag($0) }
                 }.disabled(!session.settings.mazeGame)
                 Picker("Hand", selection: $session.settings.hand) { Text("Random").tag("random"); Text("Strong (4♥ 5♣ 6♦ J♠, 5♠)").tag("strong") }
@@ -875,7 +877,7 @@ struct DealView: View {
 
     init(session: GameSession) {
         self.session = session
-        _shown = State(initialValue: session.animate ? 0 : 12)
+        _shown = State(initialValue: session.animate ? 0 : 99)
     }
 
     static let handW: CGFloat = 70, slotW: CGFloat = 54, botW: CGFloat = 44
@@ -910,42 +912,61 @@ struct DealView: View {
         }
     }
 
-    /// Deals the 12 cards one at a time, the bot first (the dealer deals to the other player first).
+    /// Deals the cards one at a time, round the table: each bot, then you; with 3 players, then one
+    /// face down to the crib. 12 cards with 2 players, 16 with 3.
     private func dealIn() async {
-        guard session.animate, shown < 12 else { return }
-        for i in 1...12 {
+        guard session.animate, let d = session.dealing else { return }
+        let total = d.dealt.player.count * d.seats + (d.dealt.crib == nil ? 0 : 1)
+        guard shown < total else { return }
+        for i in 1...total {
             try? await Task.sleep(for: .milliseconds(Motion.ms(fx.waits.deal.gap)))
             withAnimation(fx.motions.deal.card.animation()) { shown = i }
         }
     }
 
-    // The bot's 6 (4 once it throws), face down, slightly fanned.
+    /// A bot's name on the deal screen: "BOT" with one, "BOT 1" and "BOT 2" with two.
+    private func botName(_ seat: Int, _ d: DealState) -> String { d.seats == 2 ? "BOT" : "BOT \(seat)" }
+
+    /// When a card is dealt in: cards go round the table, each bot then you, `seats` a round.
+    private func dealtIn(seat: Int, index i: Int, _ d: DealState) -> Bool {
+        shown > i * d.seats + (seat == 0 ? d.seats - 1 : seat - 1)
+    }
+
+    // Each bot's 6 (5 with 3 players; 4 once it throws), face down, slightly fanned.
     private func botRow(_ d: DealState) -> some View {
-        let cards = d.dealt.bot.enumerated().filter { !(botIn && d.botThrown.contains($0.element)) }
-        return VStack(spacing: 6) {
-            Text(session.dealer ? "BOT" : "BOT · DEALS").font(Theme.font(10, .bold)).tracking(0.8).opacity(0.6)
-            HStack(spacing: -18) {
-                ForEach(cards, id: \.element.id) { i, c in
-                    let visible = shown > i * 2   // the bot's cards are dealt first, alternating
-                    CardBack(width: Self.botW)
-                        .matchedGeometryEffect(id: c.id, in: ns)
-                        .rotationEffect(.degrees(Double(i - 2) * 3))
-                        .opacity(visible ? 1 : 0)
-                        .offset(y: visible ? 0 : 60)
+        HStack(alignment: .top, spacing: 24) {
+            ForEach(1..<d.seats, id: \.self) { seat in
+                let dealtCards = seat == 1 ? d.dealt.bot : (d.dealt.bot2 ?? [])
+                let thrown = seat == 1 ? d.botThrown : d.bot2Thrown
+                let cards = dealtCards.enumerated().filter { !(botIn && thrown.contains($0.element)) }
+                VStack(spacing: 6) {
+                    Text(session.dealerSeat == seat ? "\(botName(seat, d)) · DEALS" : botName(seat, d)).font(Theme.font(10, .bold)).tracking(0.8).opacity(0.6)
+                    HStack(spacing: -18) {
+                        ForEach(cards, id: \.element.id) { i, c in
+                            let visible = dealtIn(seat: seat, index: i, d)
+                            CardBack(width: Self.botW)
+                                .matchedGeometryEffect(id: c.id, in: ns)
+                                .rotationEffect(.degrees(Double(i - 2) * 3))
+                                .opacity(visible ? 1 : 0)
+                                .offset(y: visible ? 0 : 60)
+                        }
+                    }
+                    .frame(height: Self.botW * 1.4)
                 }
             }
-            .frame(height: Self.botW * 1.4)
         }
     }
 
-    // The crib's 4 spots: 2 for your throw, 2 for the bot's; and the deck, with the starter on top.
+    // The crib's 4 spots: yours, then each bot's (2 each, or 1 each and one dealt face down with 3
+    // players); and the deck, with the starter on top.
     private func cribRow(_ d: DealState, dealer: Bool) -> some View {
-        VStack(spacing: 10) {
-            Text(dealer ? "YOUR CRIB" : "BOT'S CRIB").font(Theme.font(10, .bold)).tracking(0.8)
+        let seat = session.dealerSeat
+        return VStack(spacing: 10) {
+            Text(seat == 0 ? "YOUR CRIB" : "\(botName(seat, d))'S CRIB").font(Theme.font(10, .bold)).tracking(0.8)
                 .padding(.horizontal, 6).frame(height: 16)
-                .background(Capsule().fill(dealer ? Theme.gold : Theme.violet)).foregroundStyle(Theme.felt)
+                .background(Capsule().fill(seat == 0 ? Theme.gold : Theme.violet)).foregroundStyle(Theme.felt)
             HStack(spacing: 10) {
-                ForEach(0..<2, id: \.self) { i in
+                ForEach(0..<d.toThrow, id: \.self) { i in
                     if i < d.picked.count {
                         let c = d.picked[i]
                         CardFace(card: c, width: Self.slotW)
@@ -954,8 +975,16 @@ struct DealView: View {
                             .onTapGesture { if !throwing { withAnimation(fx.motions.board.pick.animation()) { session.togglePick(c) } } }
                     } else { emptySlot }
                 }
-                ForEach(0..<2, id: \.self) { i in
-                    if botIn { CardBack(width: Self.slotW).matchedGeometryEffect(id: d.botThrown[i].id, in: ns) } else { emptySlot.opacity(0.5) }
+                ForEach(d.botThrown + d.bot2Thrown, id: \.id) { c in
+                    if botIn { CardBack(width: Self.slotW).matchedGeometryEffect(id: c.id, in: ns) } else { emptySlot.opacity(0.5) }
+                }
+                if let c = d.dealt.crib {
+                    // Dealt face down to the crib with 3 players, last in the deal.
+                    let visible = shown > d.dealt.player.count * d.seats
+                    ZStack {
+                        emptySlot.opacity(0.5)
+                        CardBack(width: Self.slotW).id(c.id).opacity(visible ? 1 : 0).offset(y: visible ? 0 : -60)
+                    }
                 }
                 Spacer(minLength: 6)
                 // The deck; the starter is cut and turned once the crib is full.
@@ -994,7 +1023,8 @@ struct DealView: View {
                 .transition(.opacity)
             } else {
                 HStack {
-                    Text(session.dealer ? "You deal. Drag to sort, tap 2 for your crib." : "The bot deals. Drag to sort, tap 2 for its crib.")
+                    Text(session.dealer ? "You deal. Drag to sort, tap \(d.toThrow) for your crib."
+                         : "\(d.seats == 2 ? "The bot" : "Bot \(session.dealerSeat)") deals. Drag to sort, tap \(d.toThrow) for its crib.")
                         .font(Theme.font(14, .regular)).opacity(0.8)
                     Spacer()
                     Text("Hint").font(Theme.font(13, .semibold)).foregroundStyle(Theme.feltText.opacity(0.75))
@@ -1018,7 +1048,7 @@ struct DealView: View {
         return HStack(spacing: spacing) {
             ForEach(Array(held.enumerated()), id: \.element.id) { k, c in
                 let i = d.dealt.player.firstIndex(of: c) ?? k
-                let visible = shown > i * 2 + 1   // yours are dealt second, alternating
+                let visible = dealtIn(seat: 0, index: i, d)   // yours come after the bots', round the table
                 let tilt = (Double(k) - mid) * 5
                 let isDragged = dragID == c.id
                 CardFace(card: c, width: Self.handW)
@@ -1032,7 +1062,7 @@ struct DealView: View {
                     .offset(y: visible ? 0 : -200)
                     .zIndex(isDragged ? 100 : Double(k))
                     .contentShape(Rectangle())
-                    .onTapGesture { if !throwing && d.picked.count < 2 { withAnimation(fx.motions.board.pick.animation()) { session.togglePick(c) } } }
+                    .onTapGesture { if !throwing && d.picked.count < d.toThrow { withAnimation(fx.motions.board.pick.animation()) { session.togglePick(c) } } }
                     .gesture(DragGesture(minimumDistance: 6)
                         .onChanged { v in guard !throwing else { return }; dragID = c.id; dragX = v.translation.width }
                         .onEnded { v in
@@ -1046,8 +1076,9 @@ struct DealView: View {
     }
 
     private func button(_ d: DealState) -> some View {
-        let ready = d.picked.count == 2 && !throwing
-        return Text(throwing ? "Cutting the starter…" : ready ? "Score the hand" : d.picked.isEmpty ? "Pick 2 for the crib" : "Pick 1 more for the crib")
+        let ready = d.picked.count == d.toThrow && !throwing
+        let left = d.toThrow - d.picked.count
+        return Text(throwing ? "Cutting the starter…" : ready ? "Score the hand" : d.picked.isEmpty ? "Pick \(left) for the crib" : "Pick \(left) more for the crib")
             .font(Theme.font(16, .semibold)).frame(maxWidth: .infinity).padding(.vertical, 12)
             .background(RoundedRectangle(cornerRadius: 10).fill(ready ? Theme.gold : Theme.feltText.opacity(0.12)))
             .foregroundStyle(ready ? Theme.ink : Theme.feltText.opacity(0.6))
@@ -1055,7 +1086,7 @@ struct DealView: View {
             .onTapGesture { if ready { Task { await finish() } } }
     }
 
-    /// The bot throws, the starter is cut and turned, then the turn starts.
+    /// The bots throw, the starter is cut and turned, then the turn starts.
     private func finish() async {
         throwing = true
         withAnimation(fx.motions.deal.throw.animation()) { botIn = true }

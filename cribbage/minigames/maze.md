@@ -4,7 +4,7 @@ Status: design handoff, 2026-11-17, from the browser mock `mocks/maze-board.html
 
 When the build lands, the engine parts move into `engine.md` and the screens into `ui.md`, in the same commits as the code (`PORTING.md` › Keeping the spec true). Then this doc keeps only what isn't built yet.
 
-Scope (Bruce, 2026-11-17): the beta builds all of this doc before the playtest, not a slice of it. It starts with 1 bot, but the engine MUST take 1 to 3 players (1 human, 1 or 2 bots) wherever this doc allows it, so a second bot needs only the 3-player deal.
+Scope (Bruce, 2026-11-17): the beta builds all of this doc before the playtest, not a slice of it. It starts with 1 bot, but the engine MUST take 1 to 3 players (1 human, 1 or 2 bots) wherever this doc allows it. The 3-player deal is built (spec 20, Apple 0.24.0), so a second bot is a setting.
 
 A **round** in this doc is a **hand** in `engine.md` › The game as steps: the deal, the show, every player's grid turn, then the maze.
 
@@ -411,7 +411,7 @@ Every game ended at the goal; none reached the 15-hand cap.
 
 - **Per game,** balanced vs balanced: 0.96 duels (0.94 landing, 0.02 stuck), 6.4 fires and 3.4 mines going off, 2.5 doors bombed, 4.3 reaches, 3.9 swaps, 3.1 switches flipped, 1.7 doors closed, 2.3 stars taken, 0.7 stirs, 33 stops at a wrong-suit door.
 - **Why games are shorter than the mock's.** A seat's grid turn makes about 211 steps in hand 1, close to the mock's 233, but about 265 in hand 2, 305 in hand 3 and 390 by hand 4, as made cards grow the deck and power jokers carry. So the goal comes 2 hands sooner. Power jokers won as grid prizes (about 5.7 a game for the bots alone) roughly double the mock's hazards, bombs and reaches; the mock had only the starting set and stars.
-- **Three players** wait for the 3-player deal (`TODO.md`): the third seat gets no plays yet, so the engine's three-player numbers mean nothing.
+- **Three players** (Apple 0.24.0, spec 20, the 3-player deal: 5 cards each, 1 thrown each and 1 face down to the crib). Balanced, balanced and balanced, 300 games: 4 to 8 hands, median 5, 139 of 300 in 6 to 12; wins by seat 101, 102, 97, so the seats are balanced. A hand starts about 173 steps a seat (519 for all three in hand 1), against about 211 with 2 players, since 5 cards make smaller hands; with a third player feeding the maze, games run about a hand shorter. Per game: 2.4 duels (2.3 landing, 0.07 stuck), 9.2 fires and 5.7 mines going off, 2.1 doors bombed, 2.5 doors closed, 5.8 reaches, 10.4 swaps, 3.0 switches flipped, 3.1 stars, 0.4 stirs, 37 stops at a wrong-suit door, and 10.9 grid prizes for the bots.
 
 ## Not in this build
 

@@ -69,7 +69,7 @@ Built from `cribbage/minigames/maze.md`, the design handoff from `mocks/maze-boa
 - [ ] More deck edits: paint, nudge, clone, forge, merge, badges (`mocks/joker-inventory.html`)
 - [ ] Grow the joker inventory and pick the first chips and new jokers to build (`mocks/joker-inventory.html`)
 - [ ] Jokers dealt into a hand: wild, with a power each (`rules.md` › A joker dealt into a hand)
-- [ ] Bots' grid turns as a sequence of results before yours, hands face down (`rules.md` › Match turns)
+- [x] Bots' grid turns as a sequence of results before yours, hands face down (`rules.md` › Match turns) (0.23.1; both bots from 0.24.0)
 
 ## Phase 7 · Tuning
 

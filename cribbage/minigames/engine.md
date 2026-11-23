@@ -1,6 +1,6 @@
 # Crib RPG: Engine Spec
 
-Status: draft 12, 2026-11-17, spec 19 (event names and Records match the Swift build's records, for porting: see [PORTING.md](../../PORTING.md)). Covers the match turn and the game at match rules r28, and a full game of classic cribbage as the baseline (specced, not built yet). A Crib RPG round's deal, cut and pegging reuse the classic sections; the maze walk and the shop get their own sections as their designs settle. Phase 4 of [PLAN.md](../../PLAN.md).
+Status: draft 13, 2026-11-22, spec 20 (event names and Records match the Swift build's records, for porting: see [PORTING.md](../../PORTING.md)). Covers the match turn and the game at match rules r28, and a full game of classic cribbage as the baseline (specced, not built yet). A Crib RPG round's deal, cut and pegging reuse the classic sections; the maze walk and the shop get their own sections as their designs settle. Phase 4 of [PLAN.md](../../PLAN.md).
 
 ## Summary
 
@@ -110,14 +110,23 @@ The turn's deck size starts at the deck's card count. New made cards take IDs fr
 
 Later: in a full game, the round's shuffle decides the jokers (rules r14).
 
-### The deal (2 players)
+### The deal
 
-Before a turn, the player is dealt 6 and throws 2 to the crib (rules.md › Deal and discard).
+Before a turn, the player is dealt 6 and throws 2 to the crib, or with 3 players is dealt 5 and throws 1 (rules.md › Deal and discard). Steps 1 to 3 are the 2-player deal; 3 players follows it with the changes below.
 
 1. Take the game's deck in ID order (the standard 52 without one) and shuffle it (stream `round`, purpose `shuffle`). The player's 6 are cards 0 to 5, the bot's 6 are 6 to 11, and the starter is card 12.
    With own decks (`deck.shared` false), the player's 6 are cards 0 to 5 and the starter is card 6. The bot's 6 come from its own deck, less those 7 cards by ID, shuffled (stream `round`, purpose `bot_shuffle`).
 2. The player picks 2 to throw, untimed. The bot keeps its best classic hand: for each of the 15 ways to keep 4 (throw pairs in index order of the 6 as dealt: {0,1}, {0,2} ... {4,5}), the total classic count over the 46 standard cards not in its 6 as starters (hand flushes and his nobs count; no crib estimate). Highest total wins, first found on a tie. Compare totals, not means, so every language agrees.
 3. Start the turn with the player's kept 4 as the fixed hand, in the order the player sorted them (r24: the `discard` action's `kept`, laid h0 to h3; without it, the order dealt), the starter, the crib as fixed cards (the dealer's throw first) and the bot's kept 4 as held cards. From a game's deck, the setup MUST carry the cards themselves, not their notation, since made cards share notation with standard ones.
+
+With 3 players (spec 20; a game around the maze with two bots, The game around the maze):
+
+- **The cards.** From the shuffle, the player's 5 are cards 0 to 4, seat 1's are 5 to 9, seat 2's are 10 to 14, card 15 goes face down to the crib, and the starter is card 16. With own decks, the player's 5 are cards 0 to 4, the crib's card is 5 and the starter is 6; both bots deal from the bots' own deck (one deck for the two), less those 7 cards by ID, shuffled once (purpose `bot_shuffle`): seat 1's 5 are its cards 0 to 4, seat 2's are 5 to 9.
+- **The keep.** Each seat throws 1. A bot keeps its best classic hand as above, over the 5 ways to throw 1 (index order of the 5 as dealt) and the 47 standard cards not in its 5 as starters.
+- **The crib.** The dealer's throw, then each other seat's from the seat after the dealer (seat + 1, wrapping), then the face-down card. Every seat's turn has the same crib, in the same order.
+- **Held cards.** Each seat's turn holds the other two seats' kept 4 out of the stock: in seat order, each in the order dealt.
+
+A bot's own turn is set up the same way from its seat (The game around the maze): its kept 4 are the hand, it holds the crib when it deals, and the other seats' kept cards are held.
 
 ### The game (r23)
 
@@ -126,7 +135,7 @@ A game is `game.turns` match turns (3 for now). The deck lasts the game: deck bu
 - **Deck.** Starts as the standard 52. When a turn ends, every card made in it joins the deck, and every card burned in it leaves. The deck holds its cards in ID order and keeps a list of burned cards.
 - **Own decks.** With `deck.shared` false, the player and the bot each have a deck. Bots don't play grid turns yet, so every change goes into the player's deck, and the bot's stays standard.
 - **Seeds.** Turn 1 uses the game's seed, so a one-turn game plays as a standalone turn from the same seed. Turn n after that uses FNV-1a 64 of the text `<seed>/turn<n>`.
-- **Dealer.** The player deals turn 1 when the game says so; the deal then alternates.
+- **Dealer.** The player (seat 0) deals turn 1 when the game says so, otherwise seat 1; the deal then passes to the next seat (seat + 1, wrapping): it alternates with 2 seats and goes round with 3 (spec 20). The dealt seats are 3 when two bots play grid turns of their own, and 2 otherwise.
 - **Power jokers.** The tray starts from `specials.start`. A turn starts with the tray the last one ended with, plus the special joker its prize won.
 - **Keys for the game** (r28). Key cards start at 0. A turn starts with the key cards the last one ended with.
 
@@ -143,7 +152,7 @@ With the maze (the game's `mazeGame` setting, Records › Lines; [maze.md](maze.
   - A bot's turn emits only `botTurn` (its result), not its match events.
 - **Hand end.** When the player's turn ends, the deck changes apply in order: the player's (as above), then each bot's in seat order. A bot's made cards join with new IDs, one more than the highest made card the deck holds (200 if none), in the order made; a card it made and burned in the same turn doesn't join. Its burned cards leave. Its prize joins its own power jokers, and its key cards carry to its next turn.
 - **Plays.** Then each seat's plays for the maze are made from its grid turn's events, in order: each `opening` count and each `score` with 1 step or more. A play is `{id, steps, suit, cards, from}`: steps are the event's points, suit is the `score` event's suit or, for a count, the suit most common among its 5 cards (none on a tie), cards are the event's cards, and from is `hand`, `crib` or `set`. Plays are numbered from 1 through the game, seat 0's first, and listed biggest first; plays of the same size keep the order they were made. Each seat emits `handPlays` (seat, plays, kept: its 4 kept cards).
-- **3 players.** The engine holds 3 seats, but the 3-player deal (5 cards each and one to the crib, rules.md › Deal and discard) isn't built yet; until it is, only seats 0 and 1 are dealt grid turns.
+- **3 players** (spec 20). With two bots, the hand uses the 3-player deal (The deal): 5 each, 1 each thrown and 1 face down to the crib. Seat 1 then seat 2 play their grid turns, each from its own seed, before the player's, and the maze's dealer is the hand's dealing seat.
 
 The deal's hint (concept.md › Discard principles) is app behaviour, not an action; the beta records it beside the steps, as a note.
 
@@ -154,12 +163,12 @@ A whole game also runs one action at a time, so it can be recorded and replayed 
 | Game action | Fields | Allowed when |
 |---|---|---|
 | `startHand` | options: deal (true or false), fixedHand (4 cards in notation) and fixedStarter, cardBudget and timerSeconds (for this hand, in place of rules.json's), warned; all but deal and warned may be left out | Before the first hand, or after a hand that didn't end the game |
-| `discard` | thrown: the player's 2 cards, as `{id, card}`; kept (r24, or none): the other 4, in the order they lie along the hand row | During the deal; both thrown cards from the player's 6; kept, when given, is exactly the other 4, each once |
+| `discard` | thrown: the player's 2 cards (1 with 3 players), as `{id, card}`; kept (r24, or none): the other 4, in the order they lie along the hand row | During the deal; the thrown cards from the player's 6 (or 5), each once; kept, when given, is exactly the other 4, each once |
 | a match turn action | as in Actions below | During the hand's match turn |
 
 1. The game starts with the game's seed and emits `gameStart` (hands, shared, firstDealer, deckSize).
-2. `startHand` starts every dice stream again from the hand's seed (The game › Seeds) and emits `handStart` (hand, seed, dealer, deckSize, options). With the deal on and no fixed cards, it deals (The deal, drawing from these dice) and emits `deal` (player, bot, starter). Otherwise the match turn starts at once, with the fixed cards or off the top of the deck.
-3. `discard` throws the player's 2; the bot throws by its best classic keep. It emits `discard` (kept, in the hand row's order, thrown, botKept, botThrown), then starts the match turn with the hand's options. A bot playing the player's seat (the simulator, the golden records) sends kept in card ID order.
+2. `startHand` starts every dice stream again from the hand's seed (The game › Seeds) and emits `handStart` (hand, seed, dealer, deckSize, options). With the deal on and no fixed cards, it deals (The deal, drawing from these dice) and emits `deal` (player, bot, starter; with 3 players also bot2 and crib). Otherwise the match turn starts at once, with the fixed cards or off the top of the deck.
+3. `discard` throws the player's 2 (or 1); each bot throws by its best classic keep. It emits `discard` (kept, in the hand row's order, thrown, botKept, botThrown; with 3 players also bot2Kept and bot2Thrown), then starts the match turn with the hand's options. A bot playing the player's seat (the simulator, the golden records) sends kept in card ID order.
 4. When the match turn ends, the hand ends: `handEnd` (the turn's result). After the last hand, `gameEnd` (hands, steps).
 
 In a game around the maze, step 3 also plays each bot's grid turn (`botTurn`) before the player's turn starts, and step 4 makes the plays (`handPlays`), then starts the hand's maze phase (The maze › Turns): maze actions follow, and `handEnd` comes when every play is used, after `mazeHandEnd`. When a token reaches the goal, or after the last hand's maze, `mazeEnd` then `handEnd` and `gameEnd` close the game. At the hand's end each seat's power jokers, as the maze left them, carry into its next grid turn.
@@ -568,7 +577,7 @@ A combo in `score` is `{kind, points, cards}` plus `size` or `multiplier` where 
 
 Values (reasons, purposes, kinds, tiers) stay snake_case text; names and fields are camelCase. These names follow `stats.md` › Event log by meaning, not by case.
 
-The game around the match turn adds its own events (The game as steps): `gameStart` (hands, shared, firstDealer, deckSize), `handStart` (hand, seed as decimal text, dealer, deckSize, options), `deal` (player, bot: cards; starter: card), `discard` (kept, thrown, botKept, botThrown), `handEnd` (result: turn, dealer, steps, best or none, tier or none, prize or none, made, burned, deckSize) and `gameEnd` (hands, steps). A game around the maze adds `botTurn` (seat, steps, best or none, tier or none, prize or none, made, burned, tray: the bot's power jokers after its prize) and `handPlays` (seat, plays, kept). A match turn's events sit beside them in the same list, unwrapped.
+The game around the match turn adds its own events (The game as steps): `gameStart` (hands, shared, firstDealer, deckSize), `handStart` (hand, seed as decimal text, dealer, deckSize, options), `deal` (player, bot: cards; starter: card; with 3 players, bot2: seat 2's cards and crib: the card dealt face down to the crib), `discard` (kept, thrown, botKept, botThrown; with 3 players, bot2Kept and bot2Thrown), both 3-player pairs left out with 2 players, `handEnd` (result: turn, dealer, steps, best or none, tier or none, prize or none, made, burned, deckSize) and `gameEnd` (hands, steps). A game around the maze adds `botTurn` (seat, steps, best or none, tier or none, prize or none, made, burned, tray: the bot's power jokers after its prize) and `handPlays` (seat, plays, kept). A match turn's events sit beside them in the same list, unwrapped.
 
 ## Records
 
@@ -580,7 +589,7 @@ Every line has a `kind`. Kinds a reader doesn't know MUST be skipped, so newer w
 
 | Kind | Fields | Notes |
 |---|---|---|
-| `header` | format (1), game (`crib-maze`), rules (`match-r28`), specVersion (17), app, build, commit, platform, install, started, seed, config, players | First line, once. `specVersion` is the spec version the writer implements (`spec.json`), a whole number; records written before spec 2 leave it out. A replay whose engine names a different spec version or rules version says so, and still checks the steps. `app` to `install` describe the build and are left out when unknown. `seed` is decimal text, since JSON numbers lose precision past 2^53. `config` is the config files as the game ran them, each file's object under its name (`rules`, `jokers`, `bots`, `hints`, `maze`; the simulator's `timing` and the classic game's `classic` aren't part of a Crib RPG game), plus `firstDealer`. `players` is a list of `{seat, kind, level}`: kind `human` or `bot`, level for bots only. A game around the maze writes `mazeGame: true` beside `firstDealer`; other games leave it out |
+| `header` | format (1), game (`crib-maze`), rules (`match-r28`), specVersion (20), app, build, commit, platform, install, started, seed, config, players | First line, once. `specVersion` is the spec version the writer implements (`spec.json`), a whole number; records written before spec 2 leave it out. A replay whose engine names a different spec version or rules version says so, and still checks the steps. `app` to `install` describe the build and are left out when unknown. `seed` is decimal text, since JSON numbers lose precision past 2^53. `config` is the config files as the game ran them, each file's object under its name (`rules`, `jokers`, `bots`, `hints`, `maze`; the simulator's `timing` and the classic game's `classic` aren't part of a Crib RPG game), plus `firstDealer`. `players` is a list of `{seat, kind, level}`: kind `human` or `bot`, level for bots only. A game around the maze writes `mazeGame: true` beside `firstDealer`; other games leave it out |
 | `step` | seq, hand, clockMs, player, action, rolls, events, at | One per action, plus the opening step (seq 1, no action, no player). `hand` is the hand after the step, left out before the first. `player` is left out for the session's own actions (`timeUp`, `reachOver`, including a timed key's) |
 | `note` | after, at, name, data | App behaviour outside the rules (the deal's hint, `deal_hint`). `after` is the seq it follows. Replays skip notes |
 | `end` | at, clockMs, result | When the game finishes. `result` is `{hands, steps}`, hands as in `handEnd` |

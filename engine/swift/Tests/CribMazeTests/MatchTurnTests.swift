@@ -451,10 +451,10 @@ func json<T: Encodable>(_ v: T) -> String { let e = JSONEncoder(); e.outputForma
         var dice = Dice(seed: 9)
         var (state, _) = CribMazeGame.start(.init(c, firstDealer: true), players: [.human(0), .bot(1, level: "classic")], dice: &dice)
         let ev = try CribMazeGame.apply(.startHand(.init(deal: true, warned: true)), by: 0, to: &state, dice: &dice)
-        guard case .deal(let player, _, _) = ev.last else { Issue.record("no deal"); return }
+        guard case .deal(let player, _, _, _, _) = ev.last else { Issue.record("no deal"); return }
         let thrown = Array(player.prefix(2)), kept = Array(player.suffix(4).reversed())
         let e2 = try CribMazeGame.apply(.discard(thrown: thrown, kept: kept), by: 0, to: &state, dice: &dice)
-        guard case .discard(let k, _, _, _) = e2.first else { Issue.record("no discard"); return }
+        guard case .discard(let k, _, _, _, _, _) = e2.first else { Issue.record("no discard"); return }
         #expect(k.map(\.id) == kept.map(\.id))
         let hand = Board.hand.map { state.turn!.state.cells[$0]!.id }
         #expect(hand == kept.map(\.id))

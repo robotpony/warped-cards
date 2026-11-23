@@ -38,7 +38,8 @@ struct TurnSettings: Equatable {
     var deal = true       // deal 6 and pick 2 for the crib before each turn
     var sharedDeck = true // deck building: changed cards go into the shared deck (rules.json deck.shared)
     var mazeGame = true   // a game around the maze (maze.md): a bot's grid turn, then the maze, hand after hand
-    var mazeStyle = "balanced"   // the bot's maze style, from bots.json › maze
+    var mazeStyle = "balanced"   // the bots' maze style, from bots.json › maze
+    var bots = 1          // bots in a maze game: 1, or 2 for the 3-player deal (next new game)
 }
 
 /// The deal before a turn: your 6, the 2 you've picked for the crib, and the hint, if one showed.
@@ -47,9 +48,18 @@ struct DealState {
     /// The bot's throw, decided up front (its best classic hand); shown face down once you throw.
     let botThrown: [Card]
     var picked: [Card] = []
-    /// Your 6 in the order you've sorted them (r24); the 4 you keep go along the hand row in this order.
+    /// Bot 2's throw with 3 players, found the same way (Deal.classicKeep).
+    let bot2Thrown: [Card]
+    /// Your 6 (or 5) in the order you've sorted them (r24); the 4 you keep go along the hand row in this order.
     var order: [Card]
-    init(dealt: Dealt, botThrown: [Card]) { self.dealt = dealt; self.botThrown = botThrown; order = dealt.player }
+    init(dealt: Dealt, botThrown: [Card], scoring: Scoring = Scoring()) {
+        self.dealt = dealt; self.botThrown = botThrown; order = dealt.player
+        bot2Thrown = dealt.bot2.map { Deal.classicKeep($0, scoring: scoring).thrown } ?? []
+    }
+    /// How many you throw to the crib: 2, or 1 with 3 players.
+    var toThrow: Int { dealt.player.count - 4 }
+    /// Seats dealt in: 2 or 3.
+    var seats: Int { dealt.seats.count }
     /// The cards still in your hand, in your order.
     var held: [Card] { order.filter { !picked.contains($0) } }
     let started = Date()
@@ -227,6 +237,8 @@ final class GameSession {
     var state: MatchState? { turn?.state }
     /// Whether the player deals this turn (it alternates through a game).
     var dealer: Bool { game?.dealer ?? settings.dealer }
+    /// The dealing seat this hand: 0 is you; with 2 bots it goes round all three.
+    var dealerSeat: Int { game?.dealerSeat ?? (settings.dealer ? 0 : 1) }
     /// Whether the game has more turns to play after this one.
     var moreTurns: Bool { !(game?.over ?? true) }
     var over: Bool { dealing == nil && botsFirst == nil && (turn?.state.over ?? true) }
@@ -257,12 +269,13 @@ final class GameSession {
     struct DealRecord: Codable {
         let dealt: [String], thrown: [String], botThrown: [String], starter: String
         let hint: String?, hintCards: [String], hintAsked: Bool, hintAfterMs: Int?, decideMs: Int
+        var bot2Thrown: [String]? = nil
     }
 
-    /// Picks or unpicks a card for the crib; at most 2.
+    /// Picks or unpicks a card for the crib; at most 2 (1 with 3 players).
     func togglePick(_ card: Card) {
         guard var d = dealing else { return }
-        if let i = d.picked.firstIndex(of: card) { d.picked.remove(at: i) } else if d.picked.count < 2 { d.picked.append(card) }
+        if let i = d.picked.firstIndex(of: card) { d.picked.remove(at: i) } else if d.picked.count < d.toThrow { d.picked.append(card) }
         d.changed = Date()
         dealing = d
     }
@@ -298,15 +311,16 @@ final class GameSession {
         }
     }
 
-    /// Throws the 2 picked cards to the crib and starts the turn.
+    /// Throws the picked cards to the crib and starts the turn.
     func throwToCrib() {
-        guard let d = dealing, d.picked.count == 2 else { return }
+        guard let d = dealing, d.picked.count == d.toThrow else { return }
         hintTask?.cancel()
         let bot = (keep: d.dealt.bot.filter { !d.botThrown.contains($0) }, thrown: d.botThrown)
         let ms = { (t: Date) in Int(t.timeIntervalSince(d.started) * 1000) }
         dealRecord = DealRecord(dealt: d.dealt.player.map(\.notation), thrown: d.picked.map(\.notation), botThrown: bot.thrown.map(\.notation),
                                 starter: d.dealt.starter.notation, hint: d.hint?.principle.rawValue, hintCards: d.hint?.cards.map(\.notation) ?? [],
-                                hintAsked: d.asked, hintAfterMs: d.hintAt.map(ms), decideMs: ms(Date()))
+                                hintAsked: d.asked, hintAfterMs: d.hintAt.map(ms), decideMs: ms(Date()),
+                                bot2Thrown: d.dealt.bot2 == nil ? nil : d.bot2Thrown.map(\.notation))
         dealing = nil
         guard let step = act(.discard(thrown: d.picked.map(CardRef.init), kept: d.held.map(CardRef.init))) else { return }
         recorder?.note("deal_hint", dealRecord)
@@ -323,7 +337,7 @@ final class GameSession {
         c.rules.deck = .init(shared: settings.sharedDeck, minSize: c.rules.deck?.minSize)
         let maze = settings.mazeGame && c.maze != nil
         let (r, opening) = GameRun<CribMazeGame>.start(.init(c, firstDealer: settings.dealer, mazeGame: maze), seed: seed,
-                                                       players: [.human(0), .bot(1, level: maze ? "medium" : "classic")])
+                                                       players: [.human(0), .bot(1, level: maze ? "medium" : "classic")] + (maze && settings.bots == 2 ? [.bot(2, level: "medium")] : []))
         mazeScene.reset()
         run = r; game = r.state.game; clockBase = .zero; clockSince = clockPaused ? nil : .now; botDice = Dice(seed: seed); savedRecord = nil
         recorder = Edition.isBeta && animate ? Recording.recorder() : nil   // snapshots (animate off) save no records
@@ -353,7 +367,7 @@ final class GameSession {
             turn = nil; events = []; feed = []; breakdown = nil; selection = []; warning = nil; toast = nil; info = nil
             turnGen += 1; gridHidden = false; gridShown = nil; fillPattern = nil; stepsShown = nil; trayShown = nil; busy = false; startGrid()
             playback.reset()
-            dealing = DealState(dealt: dealt, botThrown: botThrown)
+            dealing = DealState(dealt: dealt, botThrown: botThrown, scoring: config?.rules.scoring ?? Scoring())
             watchHint()
             return
         }

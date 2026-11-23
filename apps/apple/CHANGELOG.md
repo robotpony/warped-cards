@@ -2,6 +2,12 @@
 
 Crib RPG for Mac (called Crib Maze before 0.17.0) and its beta, Noddy Yookerspiel: changes a player would notice, newest first. Versions are `major.minor.patch`, pre-1.0 (PORTING.md › Versions). Spec changes are in the top-level [CHANGELOG.md](../../CHANGELOG.md).
 
+## 0.24.0 — 2026-11-22
+
+### Added
+
+- Play the maze against two bots: set Bots to 2 in the settings, then start a new game. Everyone is dealt 5 cards and throws 1 to the crib, with one more dealt face down to it, and the deal goes round all three players. Bot 1 and Bot 2 both play their grid turns before yours.
+
 ## 0.23.1 — 2026-11-17
 
 ### Changed

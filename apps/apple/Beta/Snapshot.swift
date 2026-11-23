@@ -37,6 +37,9 @@ import SwiftUI
         session.animate = false
         // The old reference shots play the grid game; `--maze` plays a game around the maze.
         session.settings.mazeGame = args.contains("--maze")
+        // `--two-bots`: a maze game with 2 bots and the 3-player deal (5 each, 1 to the crib); with
+        // `--deal`, the deal screen, with `--maze`, the maze.
+        if args.contains("--two-bots") { session.settings.mazeGame = true; session.settings.bots = 2 }
         if args.contains("--maze") { maze(session, to: out, value: value, args: args); return }
         if args.contains("--crib-off") { session.settings.dealer = false }
         // `--strong`: the strong preset hand (4♥ 5♣ 6♦ J♠, starter 5♠), whose 17 wins an opening bonus (r26).

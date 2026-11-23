@@ -83,8 +83,13 @@ public struct MatchGame: Codable, Sendable, Equatable {
     public var turn: Int { results.count + 1 }
     public var over: Bool { ended || results.count >= turns }
     public var steps: Int { results.reduce(0) { $0 + $1.steps } }
+    /// How many seats are dealt in: 2, or 3 when two bots play grid turns of their own.
+    public var seats: Int { botTrays.count == 2 ? 3 : 2 }
+    /// The dealing seat this turn: seat 0 (the player) or seat 1 deals the first, as `firstDealer`
+    /// says, and the deal passes to the next seat (seat + 1, wrapping).
+    public var dealerSeat: Int { ((firstDealer ? 0 : 1) + results.count) % seats }
     /// Whether the player deals this turn.
-    public var dealer: Bool { firstDealer == results.count.isMultiple(of: 2) }
+    public var dealer: Bool { dealerSeat == 0 }
 
     /// This turn's seed: the game's seed for turn 1, so a one-turn game plays as a standalone turn
     /// from the same seed; after that, FNV-1a 64 of "<seed>/turn<n>".
@@ -94,12 +99,17 @@ public struct MatchGame: Codable, Sendable, Equatable {
     /// turn never shifts the player's.
     public func botSeed(seat: Int) -> UInt64 { fnv1a64("\(turnSeed)/seat\(seat)") }
 
-    /// The setup for a bot's own grid turn (2 players): the deal seen from its seat. Its 4 kept
+    /// The setup for a bot's own grid turn: the deal seen from its seat. Its 4 kept
     /// cards are its hand, the player's are held out of the stock, and the grid deals from the deck
     /// as it stood when the hand started (its own, when decks aren't shared).
     public func botSetup(seat: Int, dealt: Dealt, thrown: [Card], botThrown: [Card], botKept: [Card]) -> TurnSetup {
-        let mine = Dealt(player: dealt.bot, bot: dealt.player, starter: dealt.starter)
-        var s = Deal.setup(seed: botSeed(seat: seat), dealer: !dealer, dealt: mine, thrown: botThrown, botThrown: thrown, kept: botKept,
+        botSetup(seat: seat, dealt: dealt, thrown: [thrown, botThrown], kept: botKept)
+    }
+
+    /// The same for 2 or 3 seats: `thrown` is each seat's throw, seat 0 first, and `kept` the bot's
+    /// 4 as laid. The other seats' kept cards are held out of the stock (Deal.setup(me:)).
+    public func botSetup(seat: Int, dealt: Dealt, thrown: [[Card]], kept: [Card]) -> TurnSetup {
+        var s = Deal.setup(seed: botSeed(seat: seat), me: seat, dealerSeat: dealerSeat, dealt: dealt, thrown: thrown, kept: kept,
                            tray: botTrays[seat - 1], warned: true, deck: (botDeck ?? deck).cards)
         s.keyCards = botKeyCards[seat - 1]
         return s
@@ -135,11 +145,18 @@ public struct MatchGame: Codable, Sendable, Equatable {
     }
 
     /// This turn's deal, from the game's deck (and the bot's own, when decks aren't shared).
-    public func deal() -> Dealt { Deal.deal(seed: turnSeed, deck: deck.cards, botDeck: botDeck?.cards) }
+    public func deal() -> Dealt { Deal.deal(seed: turnSeed, deck: deck.cards, botDeck: botDeck?.cards, players: seats) }
 
     /// The setup for this turn after a deal.
     public func setup(dealt: Dealt, thrown: [Card], botThrown: [Card], kept: [Card]? = nil, warned: Bool = false) -> TurnSetup {
         var s = Deal.setup(seed: turnSeed, dealer: dealer, dealt: dealt, thrown: thrown, botThrown: botThrown, kept: kept, tray: tray, warned: warned, deck: deck.cards)
+        s.keyCards = keyCards
+        return s
+    }
+
+    /// The player's setup after a deal of 2 or 3 seats: `thrown` is each seat's throw, seat 0 first.
+    public func setup(dealt: Dealt, thrown: [[Card]], kept: [Card], warned: Bool = false) -> TurnSetup {
+        var s = Deal.setup(seed: turnSeed, me: 0, dealerSeat: dealerSeat, dealt: dealt, thrown: thrown, kept: kept, tray: tray, warned: warned, deck: deck.cards)
         s.keyCards = keyCards
         return s
     }
