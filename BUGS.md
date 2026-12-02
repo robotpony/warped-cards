@@ -4,7 +4,7 @@ Open bugs first. Each entry is one line: what goes wrong, then (version, who fou
 
 ## Open
 
-- It isn't clear what a mine does to a bot or player on the maze (now: 2 or 3 random plays lost running over it, 6 or 7 stopping on it). Bruce proposes it takes their best 2 plays instead; a rules change, to simulate before it lands (rules.md › Special jokers; maze.md › Hazards) (0.24.1, Bruce, 2026-12-02)
+- When a mine or fire goes off on the maze, it isn't clear what happened to the bot or player: the pause card must make plain which plays were lost and why (the rule stays: a mine takes 2 or 3 random plays running over it, 6 or 7 stopping on it; Bruce, 2026-12-02) (maze.md › Hazards › On screen) (0.24.1, Bruce, 2026-12-02)
 - On the maze, the End turn button under the power jokers is small and pale beside its prompt; it should run the tray's full width in a stronger, actionable colour (ui.md › Scene: Maze) (0.24.1, Bruce, 2026-12-02)
 - No joker reveal: an extra card on the board shows only a toast, and the timer keeps running (ui.md › Gaps 1) (0.15.1, ui.md review, 2026-11-16)
 - The left-over warning shows once per hand, not once per player ever; `warned` is never carried in (ui.md › Gaps 3) (0.15.1, ui.md review, 2026-11-16)
