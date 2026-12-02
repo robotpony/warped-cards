@@ -4,6 +4,7 @@ Open bugs first. Each entry is one line: what goes wrong, then (version, who fou
 
 ## Open
 
+- The maze camera can't be moved: the player should be able to zoom in and out and pan to look at other players and the board, then let the camera follow again (ui.md › Scene: Maze; maze.md › The screen › Camera) (0.24.1, Bruce, 2026-12-02)
 - A key doesn't pass a wrong-suit door: once used, the walk still spends its steps on the door and ends there if it doesn't break (`Maze.swift:269` falls into the own-suit branch). maze.md says it passes; engine.md › Walking says otherwise and needs fixing too (0.24.1, door audit, 2026-12-02)
 - Tapping a door with no suit explains it as "Door no suit… Only any steps wear it down… Another suit stops here" (`MazeScene.swift:551`) (0.24.1, door audit, 2026-12-02)
 - The play sheet's Close a door row stays live when no passage can be closed (for example, every one ruled out by the no-retaliation rule); it greys out only for no suit or the hand's limit (0.24.1, door audit, 2026-12-02)
