@@ -4,7 +4,6 @@ Open bugs first. Each entry is one line: what goes wrong, then (version, who fou
 
 ## Open
 
-- A grid card's multiplier coin (such as ×1.1) disappears when the card flies up into the score breakdown; the score counts it, but the coin isn't shown (0.24.0, Bruce, 2026-12-02)
 - No joker reveal: an extra card on the board shows only a toast, and the timer keeps running (ui.md › Gaps 1) (0.15.1, ui.md review, 2026-11-16)
 - The left-over warning shows once per hand, not once per player ever; `warned` is never carried in (ui.md › Gaps 3) (0.15.1, ui.md review, 2026-11-16)
 - A joker armed from the board can't be cancelled by tapping it again; an armed bomb bombs its own cell (ui.md › Gaps 7) (0.15.1, ui.md review, 2026-11-16)
@@ -18,5 +17,6 @@ Open bugs first. Each entry is one line: what goes wrong, then (version, who fou
 
 ## Fixed
 
+- A grid card's multiplier coin (such as ×1.1) disappears when the card flies up into the score breakdown; the score counts it, but the coin isn't shown (0.24.0, Bruce, 2026-12-02; fixed in 0.24.1)
 - Action times in records ran on through breakdowns and info cards; game time now stops when the turn timer does (ui.md › Gaps 4) (0.15.2, ui.md review, 2026-11-16)
 - The app kept its own copies of the neon colours and the breakdown pace; it now reads `palette.json` and `timing.json` (ui.md › Gaps 18, 19) (0.15.2, ui.md review, 2026-11-16)

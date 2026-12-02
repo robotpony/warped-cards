@@ -185,7 +185,12 @@ extension GameSession {
 
         pb.reset(); pb.active = true
         for p in sel { pb.rowCards[p] = old.cells[p] }
-        for p in sel where Board.isEdge(p) && old.power[p] > 0 { pb.chipText[p] = multiplierText(old.power[p]) }
+        // Each card keeps the coin it had on the board (BoardView's rule): an edge card's power, else
+        // a joker-made card's multiplier.
+        for p in sel {
+            if Board.isEdge(p) && old.power[p] > 0 { pb.chipText[p] = multiplierText(old.power[p]) }
+            else if let pct = old.cells[p]?.percent { pb.chipText[p] = multiplierText(percent: pct) }
+        }
         await pb.wait(W.beforeRow * T.scale)
         // The cards leave the board (their cells empty and the rest dims) and fly up into the row.
         pb.row = sel
@@ -315,6 +320,7 @@ extension GameSession {
 
         pb.reset(); pb.active = true
         for p in sel { pb.rowCards[p] = cells[p] }
+        for p in sel { if let pct = cells[p]?.percent { pb.chipText[p] = multiplierText(percent: pct) } }
         await pb.wait(W.beforeRow * T.scale)
         pb.row = sel
         withAnimation(fx.motions.breakdown.setLeave.animation()) { pb.set = sel }
