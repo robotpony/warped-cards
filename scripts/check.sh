@@ -4,7 +4,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 echo "== JS fixtures and the spec drift check"
-node --test cribbage/minigames/ design/
+node --test 'cribbage/minigames/**/*.test.js' 'design/**/*.test.js'
 echo "== Engine: build and test (engine/swift)"
 (cd engine/swift && swift test --quiet)
 case "$(uname -s)" in
