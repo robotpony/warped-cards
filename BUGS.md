@@ -4,6 +4,7 @@ Open bugs first. Each entry is one line: what goes wrong, then (version, who fou
 
 ## Open
 
+- On the maze, the End turn button under the power jokers is small and pale beside its prompt; it should run the tray's full width in a stronger, actionable colour (ui.md › Scene: Maze) (0.24.1, Bruce, 2026-12-02)
 - No joker reveal: an extra card on the board shows only a toast, and the timer keeps running (ui.md › Gaps 1) (0.15.1, ui.md review, 2026-11-16)
 - The left-over warning shows once per hand, not once per player ever; `warned` is never carried in (ui.md › Gaps 3) (0.15.1, ui.md review, 2026-11-16)
 - A joker armed from the board can't be cancelled by tapping it again; an armed bomb bombs its own cell (ui.md › Gaps 7) (0.15.1, ui.md review, 2026-11-16)
