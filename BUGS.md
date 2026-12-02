@@ -4,6 +4,11 @@ Open bugs first. Each entry is one line: what goes wrong, then (version, who fou
 
 ## Open
 
+- A key doesn't pass a wrong-suit door: once used, the walk still spends its steps on the door and ends there if it doesn't break (`Maze.swift:269` falls into the own-suit branch). maze.md says it passes; engine.md › Walking says otherwise and needs fixing too (0.24.1, door audit, 2026-12-02)
+- Tapping a door with no suit explains it as "Door no suit… Only any steps wear it down… Another suit stops here" (`MazeScene.swift:551`) (0.24.1, door audit, 2026-12-02)
+- The play sheet's Close a door row stays live when no passage can be closed (for example, every one ruled out by the no-retaliation rule); it greys out only for no suit or the hand's limit (0.24.1, door audit, 2026-12-02)
+- A walk stopped by a door doesn't record which door stopped it: `walk.doors` gets the door only after the stop check (0.24.1, door audit, 2026-12-02)
+- The status line's walk preview only ever says "hits a door", while the play sheet also says "stopped by a door", "breaks a door" and "a key gets it through" (0.24.1, door audit, 2026-12-02)
 - When a mine or fire goes off on the maze, it isn't clear what happened to the bot or player: the pause card must make plain which plays were lost and why (the rule stays: a mine takes 2 or 3 random plays running over it, 6 or 7 stopping on it; Bruce, 2026-12-02) (maze.md › Hazards › On screen) (0.24.1, Bruce, 2026-12-02)
 - On the maze, the End turn button under the power jokers is small and pale beside its prompt; it should run the tray's full width in a stronger, actionable colour (ui.md › Scene: Maze) (0.24.1, Bruce, 2026-12-02)
 - No joker reveal: an extra card on the board shows only a toast, and the timer keeps running (ui.md › Gaps 1) (0.15.1, ui.md review, 2026-11-16)
