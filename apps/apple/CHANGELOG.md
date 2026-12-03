@@ -2,6 +2,12 @@
 
 Crib RPG for Mac (called Crib Maze before 0.17.0) and its beta, Noddy Yookerspiel: changes a player would notice, newest first. Versions are `major.minor.patch`, pre-1.0 (PORTING.md › Versions). Spec changes are in the top-level [CHANGELOG.md](../../CHANGELOG.md).
 
+## 0.24.2 — 2026-12-03
+
+### Changed
+
+- A new game is a grid game again: 3 grid turns, no maze. The maze is paused while we rework the grid game; turn it back on in Settings › Game › Maze game.
+
 ## 0.24.1 — 2026-12-02
 
 ### Fixed

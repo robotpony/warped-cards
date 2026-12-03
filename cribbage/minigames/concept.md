@@ -483,6 +483,7 @@ Before the choice, we leaned toward Fifteen Two or Pegway for an app name, with 
 | 2026-11-17 | Shop answers (Bruce, 11 to 13): the extra buy stays a card on the shelf, not a power joker's effect; no change when plays overpay, the extra steps are lost; the shop will sell cards discovered in earlier games (how is still to design) |
 | 2026-11-17 | Maze bots and whole games in the engine (`@apple-engine`, Apple 0.22.7): the mock's five styles moved to `bots.json` › maze. 300 balanced-vs-balanced games run 4 to 9 hands, median 6 (the mock: median 8), seats 150 and 150, none to the cap; a racer wins 5 of 40 against balanced. Games are shorter because grid turns score more as the deck grows and power jokers carry (211 steps a seat in hand 1, about 390 by hand 4), and grid prizes double the mock's hazards. Open for Bruce: maze.md › Open questions 5 and 6 |
 | 2026-11-17 | Answers 14 to 16 (Bruce): selling discovered cards is designed after the first playtest; the engine's median 6 hands a game and about 10 hazards a game stay as they are until the playtest judges them (maze.md › Open questions 5 and 6) |
+| 2026-12-03 | After playing 0.24.1 (Bruce): the maze and the Linux port are shelved (`shelved/`), and the maze game is off by default from Mac 0.24.2. Revision 2 focuses on the grid game as a solo run: rising score targets, the shop and deck building. Multiplayer is for later and isn't considered in revision 2. The bots stay for a possible full cribbage game |
 
 ## Open questions
 

@@ -37,7 +37,7 @@ struct TurnSettings: Equatable {
     var hints = true      // nudge the player when they seem stuck (Hints.swift)
     var deal = true       // deal 6 and pick 2 for the crib before each turn
     var sharedDeck = true // deck building: changed cards go into the shared deck (rules.json deck.shared)
-    var mazeGame = true   // a game around the maze (maze.md): a bot's grid turn, then the maze, hand after hand
+    var mazeGame = false  // a game around the maze (maze.md), shelved 2026-12-03 (shelved/maze.md): a bot's grid turn, then the maze, hand after hand
     var mazeStyle = "balanced"   // the bots' maze style, from bots.json › maze
     var bots = 1          // bots in a maze game: 1, or 2 for the 3-player deal (next new game)
 }

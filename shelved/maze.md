@@ -19,7 +19,7 @@ The code and specs stay where they are, since they're built and tested; this doc
 
 - Design: `cribbage/minigames/maze.md` (the build handoff), `rules.md` › 5 and Moving through the maze, `concept.md` › The maze walk and Decisions (2026-11-14 to 2026-11-17).
 - Engine: `engine/swift/Sources/CribMaze/Maze*.swift`, `engine.md` › The maze, `config/maze.json`, `config/bots.json` › maze, `fixtures/mazes.json`, the maze golden records in `fixtures/records/`.
-- App: the beta's maze scene (`ui.md` › Scene: Maze), on by default as of 0.24.1 (Settings › Game › Maze game). Whether to turn it off by default is still to decide.
+- App: the beta's maze scene (`ui.md` › Scene: Maze), off by default from 0.24.2 (Bruce, 2026-12-03); Settings › Game › Maze game turns it on for the next new game.
 - Mocks: `mocks/maze-board.html` (v12), `mocks/maze-walk.html`, `mocks/maze-tiles.html`, `mocks/maze-retro.html`, `mocks/maze-sets.js`. Research: `maze-inspiration.md`.
 
 ## Plan items taken off PLAN.md

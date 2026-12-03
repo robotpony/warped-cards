@@ -64,8 +64,8 @@ Each scene draws over the one before it: the deal and the summary are full-scree
 
 The game is 1 player against 1 bot. Two kinds of game, set in Settings › Game (from spec 18):
 
-- **A maze game** (the default): the game around the maze in [maze.md](maze.md). Every hand is a deal, the bot's grid turn as results (Scene: Bots' turns), your grid turn, the summary and the maze, until a token reaches the goal or the hand cap (`maze.json` › game) ends it. The bot plays its grid turns off screen, at the medium level. Scene: Maze has the flow.
-- **A grid game**: 3 grid turns and no maze, as before spec 18. The bot only deals and throws to the crib (see Gaps).
+- **A maze game**: off by default from Mac 0.24.2, since the maze is shelved (`shelved/maze.md`). The game around the maze in [maze.md](maze.md). Every hand is a deal, the bot's grid turn as results (Scene: Bots' turns), your grid turn, the summary and the maze, until a token reaches the goal or the hand cap (`maze.json` › game) ends it. The bot plays its grid turns off screen, at the medium level. Scene: Maze has the flow.
+- **A grid game** (the default from Mac 0.24.2): 3 grid turns and no maze, as before spec 18. The bot only deals and throws to the crib (see Gaps).
 
 Source: `CribMazeApp.swift`, `MatchTurnView.swift` (PhoneView, SummaryView, DealView), `MazeView.swift`, `GameSession.swift` (newGame, startTurn, nextTurn).
 
