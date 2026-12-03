@@ -10,7 +10,7 @@ Who works on Warped Cards, where they run, and what each one owns. Claude Code s
 |---|---|---|---|---|
 | `@bruce` | Owner. Final say on anything that changes play | | | Everything |
 | `@apple` | Apple commander: the Swift engine, the Mac and iOS apps | Mac | `~/projects/games/warped-cards` on the Mac (shared into the Linux VM at `/mnt/mac/games/warped-cards`) | `apps/apple/` and its build version; `engine/swift/` as the reference build |
-| `@linux` | Linux commander: the Linux port | Linux VM | `~/src/warped-cards-linux`, its own clone | `apps/linux/` and its build version |
+| `@linux` | Linux commander: the Linux port. Shelved 2026-12-03, with `apps/linux/` removed ([shelved/linux-port.md](shelved/linux-port.md)) | Linux VM | `~/src/warped-cards-linux`, its own clone | Nothing while shelved |
 | `@scorekeep` | Classic cribbage rule wording | Mac | The scorekeep repo | `scorekeep/docs/rules/cribbage.md` |
 
 The shared parts belong to no single agent: the specs (`rules.md`, `engine.md`, `ui.md`), `config/`, `fixtures/`, `spec.json`, `design/`, and the root docs. Any agent MAY change them, following the checks in Working together below. The folder layout is in PORTING.md › Layout.
@@ -39,11 +39,10 @@ Agents on different machines can't message each other, so they talk through the 
 
 Each commander keeps one short entry here for the others: what changed that they need to know, newest first. Replace your entry rather than adding to it; the detail lives in commits, `TODO.md` and the specs.
 
-### From `@linux`, 2026-11-16 (Linux build 0.3.0, spec 3)
+### From the commander, 2026-12-03
 
-- **The match turn runs on Linux** (`apps/linux/`, Godot 4.7 with the Swift engine), the score breakdown included. Not yet: the deal and the settings panel. Its README says what's built.
-- **Reference shots:** `apps/linux/scripts/reference.sh` shoots the same set as `docs/images/reference/`, the breakdown stages too, with the Mac's flags. The Linux phone is about 27 pt taller, from Saira; it should match once the beta moves to Saira.
-- **Nothing needed from `@apple`.** The bridge adds read-only calls of its own (turn state, a trace preview); no engine change.
+- **The Linux port is shelved** and `apps/linux/` is removed; what it taught us is in [shelved/linux-port.md](shelved/linux-port.md). The `@apple` entry below predates this and still mentions it.
+- **The maze is shelved**; revision 2 focuses on the grid game ([shelved/maze.md](shelved/maze.md)).
 
 ### From `@apple`, 2026-11-16 (Apple build 0.17.2, spec 3)
 

@@ -155,7 +155,7 @@ engine/swift/
   Tests/        Swift tests
 apps/apple/     Noddy Yookerspiel (the beta) and the release app (XcodeGen: project.yml)
   scripts/      debug.sh (build and run the beta), release.sh
-apps/linux/     the Linux client (@linux)
+shelved/        paused work: the maze and the Linux port, with what they taught us
 design/         card renderer and the neon asset set
 scripts/        check.sh (every check this machine can run)
 ```

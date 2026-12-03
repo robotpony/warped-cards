@@ -11,9 +11,9 @@ Where things live:
 
 Phases are Crib RPG's, as in its concept doc's Plan section. Two tracks run side by side: design (rules and mocks) and engine (spec, Swift engine, simulator). The Mac beta app follows the engine; iOS comes after it. How the code fits together: [ARCHITECTURE.md](ARCHITECTURE.md).
 
-A game, as decided 2026-11-15: title, menu, start, cut for first dealer, then hands (deal, scoring grid, shop, pegging on the maze) until a player exits the maze, in 5 to 13 hands (`concept.md` › Decisions).
+A game, as decided 2026-11-15: title, menu, start, cut for first dealer, then hands (deal, scoring grid, shop, pegging on the maze) until a player exits the maze, in 5 to 13 hands (`concept.md` › Decisions). The maze is shelved (2026-12-03), so revision 2 will redefine this.
 
-Next: GameRecord on the engine track, the maze on the design track, the first playtest in the beta.
+Next: revision 2, focused on the grid game (Bruce, 2026-12-03). The maze and the Linux port are shelved: [shelved/](shelved/README.md).
 
 ## Done
 
@@ -30,38 +30,16 @@ Next: GameRecord on the engine track, the maze on the design track, the first pl
 ## Phase 5 · Swift engine and simulator
 
 - [x] GameRecord: records, replay, counts; next, before more deck edits (`ARCHITECTURE.md` › C, 0.15.0)
-- [ ] The game as hands until a player exits the maze, replacing the 3-turn game (`engine.md` › The game)
 - [ ] Classic cribbage hands, pegging and bots in Swift (`ARCHITECTURE.md` › D)
 - [ ] Bots that burn, and bots' grid turns that change the deck (`rules.md` › Match turns)
 - [ ] Stats reports and graphs, hands per game first (`stats.md` › Targets)
 
-## Phase 6 · The maze, prizes and shop
+## Phase 6 · Prizes and shop
 
-- [ ] The maze, more of a board game: circular paths, gates, switches, shifts, sized for 5 to 13 hands (`concept.md` › The maze)
-- [ ] Gates: what opens each (points, suits, special jokers) and where they go (`rules.md` › Moving through the maze)
-- [ ] Spending grid points on gates, switches and shifts (`concept.md` › Decisions, 2026-11-15)
-- [ ] Special jokers played during pegging on the maze (`rules.md` › Moving through the maze)
-- [ ] Pegging on the maze mock, with grid power multiplying pegging (`rules.md` › 5. Pegging on the maze)
-- [ ] Prize cells, and the prize pick mock: where a prize goes, badges (`concept.md` › Deck building and prizes)
 - [ ] Power slots: how many, and how you get more (`concept.md` › Open questions)
 - [ ] Shop mock, after the scoring grid, started 2026-11-17 alongside the maze build: what you pay with, what's for sale (`rules.md` › 4. The shop)
 - [ ] Transitions between mini games, and bonus effects (`concept.md` › Transitions and effects)
-- [ ] Maze generator, traps and fog (`concept.md` › The maze)
 
-## Phase 6a · The maze in the beta (playtest)
-
-Built from `cribbage/minigames/maze.md`, the design handoff from `mocks/maze-board.html` v12 (Bruce, 2026-11-17: playtest it in the Mac beta). Each item moves its part of maze.md into engine.md or ui.md as it lands.
-
-- [x] `@apple` The game as hands until a token reaches the goal, capped at `game.maxHands` (15), with 1 to 3 players in the engine (maze.md › The game around the maze) (engine 0.22.1; the 3-player deal is a TODO.md item)
-- [x] `@apple` Bots' grid turns off screen with `MatchBot`, their own power jokers, and a summary (maze.md › The game around the maze; concept.md › Phases › 5a) (engine 0.22.1; shown before your grid turn from 0.23.1, ui.md › Scene: Bots' turns)
-- [x] `@apple` Classic pegging scoring in Swift for duels, checked against `fixtures/pegging.json` (engine.md › Classic cribbage › The play)
-- [x] `@apple` `config/maze.json`, and the maze generator in the engine, with a fixture per seed (maze.md › The board)
-- [x] `@apple` Plays from the round's sets, turns, walking, doors, switches and closing, as engine actions and events (maze.md › Plays, Turns, Walking)
-- [x] `@apple` Power jokers on the maze, fire and mine hazards, stars (maze.md › Power jokers on the maze)
-- [x] `@apple` Stuck: the stir and duels, stuck and landing, with classic pegging (maze.md › Stuck, Duels)
-- [x] `@apple` Maze bots and `cribmaze-sim` whole games; check rounds a game and seat balance against maze.md › Stats (engine 0.22.7: maze.md › Stats from the engine)
-- [x] `@apple` The beta's maze scene: board, camera, hops, fan, play sheet, tray, duel screen, hazard pause, tap to explain (maze.md › The screen; ui.md › Scene: Maze, 0.23.0)
-- [ ] `@apple` A round in the beta: deal, scoring grid, then the maze, until a token reaches the goal; then playtest (`playtests/plan.md`) (plays end to end in 0.23.0; the playtest is next)
 
 ## Phase 6b · Game flow and deck building
 
@@ -73,12 +51,11 @@ Built from `cribbage/minigames/maze.md`, the design handoff from `mocks/maze-boa
 
 ## Phase 7 · Tuning
 
-- [ ] Playtest the grid (phases 5b to 5e), then prototype the other first-version phases in order: pegging on the maze with the maze walk (a browser mock first), then the shop, then the cut and the bots' turns (`concept.md` › Phases, Bruce 2026-11-17)
+- [ ] Playtest the grid (phases 5b to 5e), then prototype the shop, then the cut and the bots' turns (`concept.md` › Phases, Bruce 2026-11-17; the maze is shelved)
 - [ ] Tune with simulation and playtests until the numbers hold up (`stats.md` › Targets)
 - [ ] Playtest r26 at its current edge power (25% of steps, was 52%), then add tools that raise scores rather than retuning it (Bruce, `concept.md` › Decisions, 2026-11-17)
 - [ ] Retune prizes and made multipliers for a game of hands; later hands score more as the deck builds (`concept.md` › Decisions, r23)
 - [ ] Balance the reach joker: it dominates when used at once (`concept.md` › Decisions, 2026-11-15)
-- [ ] Simulate grid power carrying into pegging (`rules.md` › 5. Pegging on the maze)
 - [ ] Design what else raises the pick limit for a while: combos, prizes (`engine.md` › Pick limit)
 - [ ] Tune bot levels so medium scores like a person (`playtests/plan.md`)
 - [ ] Tune the stuck-board grace (25 s) and hints from playtests (`rules.md` › Ending the turn)
@@ -94,10 +71,10 @@ Built from `cribbage/minigames/maze.md`, the design handoff from `mocks/maze-boa
 
 ## Phase 10 · Swift app
 
-- [ ] First human playtest of the beta, a whole game once the maze plays (`playtests/plan.md`)
+- [ ] First human playtest of the beta, a whole game (`playtests/plan.md`; its scope waits on revision 2)
 - [ ] Publish the first release on GitHub, after the first playtest (`RELEASING.md`)
 - [ ] Joker reveals, and the begin and end effects, in the beta (`ARCHITECTURE.md` › Effects)
 - [ ] More hints: an idle player, a missed set, a joker never used (`apps/apple/Shared/Hints.swift`)
 - [ ] Beta tools: records, replay, stats, animation lab, tuning; after GameRecord (`ARCHITECTURE.md` › F)
-- [ ] The rest of a round: the maze, pegging on it and the shop, as each design settles (`ARCHITECTURE.md` › G)
+- [ ] The rest of a round: the shop and whatever revision 2 puts after the grid, as each design settles (`ARCHITECTURE.md` › G)
 - [ ] iOS, and TestFlight for sharing the beta (`ARCHITECTURE.md` › H)

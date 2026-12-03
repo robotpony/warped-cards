@@ -1,6 +1,6 @@
 # Porting
 
-Status: draft 2, 2026-11-22. Spec 20, rules r28, Apple build 0.24.0.
+Status: draft 2, 2026-11-22. Spec 20, rules r28, Apple build 0.24.0. The Linux port is shelved and `apps/linux/` removed (2026-12-03): [shelved/linux-port.md](shelved/linux-port.md).
 
 ## Summary
 
@@ -18,7 +18,7 @@ design/               the look: palette, shapes, cards                          
 engine/swift/         the Swift engine package, used by every Swift client             shared
 engine/<language>/    another language's engine, only if a client can't use Swift     shared
 apps/apple/           the SwiftUI app for Mac and iOS                                  @apple
-apps/linux/           the Linux client                                                 @linux
+apps/linux/           the Linux client (shelved 2026-12-03, removed)                   @linux
 apps/windows/         later                                                            @windows
 scripts/              checks every build uses (check.sh, the spec test)
 apps/<platform>/scripts/   that platform's build, run and release scripts

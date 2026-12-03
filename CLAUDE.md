@@ -15,14 +15,14 @@ Card game prototypes, specs and tests. One session acts as project commander; ot
 
 ## Written to port
 
-Swift is the first build, not the only one: Linux and Windows ports are planned, possibly in other languages, built from the specs, config and fixtures alone. `PORTING.md` is the rulebook (decided 2026-11-16); read its Keeping the spec true before changing the engine, a record or a scene.
+Swift is the first build, not the only one: Linux and Windows ports are planned (the Linux port is shelved, 2026-12-03: `shelved/linux-port.md`), possibly in other languages, built from the specs, config and fixtures alone. `PORTING.md` is the rulebook (decided 2026-11-16); read its Keeping the spec true before changing the engine, a record or a scene.
 
 - The specs are the source of truth. A change to engine behaviour, an action, an event, a field or the record format updates `engine.md` in the same commit; a change to how a scene looks, plays or takes input updates `cribbage/minigames/ui.md`. The Swift is never the only place a behaviour is written down.
 - Specs describe data, order and encoding in plain words, with no Swift-only ideas (Codable, optionals, protocols). Wire formats follow `engine.md` › Records › Encoding, not a language default.
 - Rules math is integers with a stated rounding mode; ordering and tie-breaks are stated; randomness only from the named dice streams (`PORTING.md` › Same game, every build).
 - New behaviour comes with a fixture a port can check, not only a Swift test (`cribbage/minigames/fixtures/README.md`).
 - Platform-specific work (haptics, audio, shaders, file locations) sits behind an interface with a neutral description in `ui.md` › Platform seams. Assets stay in open formats.
-- `engine/swift/` must keep building on Linux: Foundation only, same package and library names, no actors or async without a `` `@linux` `` item first, and a `` `@linux` `` item in `TODO.md` when a client API changes (`PORTING.md` › Layout). Don't edit `apps/linux/`.
+- `engine/swift/` must keep building on Linux, so the shelved port can come back: Foundation only, same package and library names, no actors or async (`PORTING.md` › Layout).
 - `fixtures/spec.test.js` checks the spec against the Swift code. When it fails, fix the spec; don't loosen the test.
 
 ## Versions and tracking
