@@ -13,7 +13,7 @@ Phases are Crib RPG's, as in its concept doc's Plan section. Two tracks run side
 
 A game, as decided 2026-11-15: title, menu, start, cut for first dealer, then hands (deal, scoring grid, shop, pegging on the maze) until a player exits the maze, in 5 to 13 hands (`concept.md` › Decisions). The maze is shelved (2026-12-03), so revision 2 will redefine this.
 
-Next: revision 2, the grid game as a solo run with rising score targets, the shop and deck building; no multiplayer yet (Bruce, 2026-12-03). Draft: [revision-2.md](cribbage/minigames/revision-2.md). The maze and the Linux port are shelved: [shelved/](shelved/README.md).
+Next: revision 2, the grid game as a solo run with rising score targets, the shop and deck building; no multiplayer yet (Bruce, 2026-12-03). Draft: [revision-2.md](cribbage/minigames/revision-2.md); first the beta prototype (› First prototype). The maze and the Linux port are shelved: [shelved/](shelved/README.md).
 
 ## Done
 

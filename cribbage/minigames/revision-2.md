@@ -1,4 +1,4 @@
-# Crib RPG revision 2: the grid run
+# Noddy Yookerspiel revision 2: the grid run
 
 Status: draft, 2026-12-03. Bruce answered the first open questions the same day (`concept.md` › Decisions, 2026-12-03); they're folded in below. Every number is a placeholder until the simulator sets it.
 
@@ -89,6 +89,23 @@ The best set's prize tier stays (`rules.md` › Ending the turn), as a power jok
 3. Simulated runs (medium bot, 1,000 runs) clear about 1 in 3, with most failures after hand 4. The target curve comes from these runs, not estimates.
 4. Shop choices change outcomes: in simulation, a shopping bot clears at least 10 points more of its runs than one that never shops (placeholder margin).
 
+## First prototype
+
+The beta is reworked first, then we iterate from play (Bruce, 2026-12-03):
+
+```
+Title ............................ Noddy Yookerspiel, tap to start
+  (fades to)
+Choose a game
+  Timed ........................... the default, highlighted
+  Endless ......................... no clock, targets keep rising
+  Challenges ...................... shown, greyed: coming later
+  (then)
+The run: cut, target, deal, show, grid with the target bar, result
+```
+
+In the first prototype: the title, the game choice, and the run with the cut, targets, the target bar, the clearing bonus, the best set's prize and the run end. Targets are placeholders from simulated grid turns. Not yet: the shop, time bonuses and challenges.
+
 ## Scope
 
 In:
@@ -109,7 +126,7 @@ Out:
 
 1. Time bonuses: what earns them (a fast set, a cleared board) and are they seconds or steps?
 2. Endless: does it end at the first missed target? (The commander's reading.)
-3. The name. Without the maze it plays like a gem-smash game, not an RPG. A movement layer driven by grid scores (match-3 RPG hybrids do this) might earn the RPG back; that's a design question for after the first run plays.
+3. The name. Noddy Yookerspiel stays the working name (Bruce, 2026-12-03). Without the maze it plays like a gem-smash game, not an RPG; a movement layer driven by grid scores might earn a new name later.
 
 Answered 2026-12-03 (Bruce): timed play is the default, with endless and later challenges as modes; surplus plus a significant clearing bonus pay for the shop; a cut decides the crib; a missed target ends the run; endless scores total steps and hands reached; new fixtures pause while no port is active.
 
