@@ -1,6 +1,6 @@
 # Crib RPG: Concept
 
-Status: concept, 2026-11-14. Working title. The match turn has been mocked and bot-tested (match rules r15); nothing else has been playtested or simulated, so most numbers here are starting guesses.
+Status: concept, 2026-11-14; revision 2 from 2026-12-03 ([revision-2.md](revision-2.md)): A round and Phases describe the run, while the Summary through Learnings still describe revision 1 and its maze until the draft settles. Working title. The match turn has been mocked and bot-tested (match rules r15); nothing else has been playtested or simulated, so most numbers here are starting guesses.
 
 The player-facing rules are in [rules.md](rules.md). How we measure and tune the game is in [stats.md](stats.md).
 
@@ -35,82 +35,63 @@ Three things change:
 
 ## A round
 
-```
-Round
+Revision 2 (2026-12-03): a game is a solo run of hands against rising score targets. The draft is [revision-2.md](revision-2.md); the maze game's round is in git before this date and in [shelved/maze.md](../../shelved/maze.md).
 
-  Title, Options, Start  once a game: players and bot levels, game length, timer, hints
-  Cut for first deal ... once a game: the lowest card deals first
-  Deal and discard ..... as in classic cribbage (2 or 3 players); untimed
-  Cut the starter ...... a Jack gives the dealer 2 steps (his heels)
-  Match turns .......... the scoring grid, one per player, in show order: bots'
-                         results first, as a sequence, then yours
-  Shop ................. after the scoring grid, before pegging
-  Pegging .............. on the maze: players take turns using the sets they
-                         scored on the grid as plays (no play to 31)
-  Next round ........... the deal passes left; hands repeat until a player
-                         exits the maze
+```
+Run
+
+  Title, mode, Start ... once a run: timed (the default) or endless
+  Every hand
+    Cut for the crib ... low card has the crib this hand
+    Target ............. set after the cut, bigger with the crib
+    Deal and discard ... 6 cards, sort them, throw 2 to the crib; untimed
+    The show ........... hand (and crib) counted, as steps toward the target
+    The grid ........... trace sets; a bar fills toward the target
+    Result ............. missed: the run ends. Made it: surplus, clearing
+                         bonus, prize, then the shop
+  Run end .............. timed: after hand 8; endless: the first missed target
 ```
 
-Classic rule wording comes from Scorekeep's page, `~/projects/utilities/scorekeep/docs/rules/cribbage.md`. Scorekeep covers 2 players only, so the 3-player deal is defined in our rules.
+Classic rule wording comes from Scorekeep's page, `~/projects/utilities/scorekeep/docs/rules/cribbage.md`.
 
 ## Phases
 
-Every phase of a game, in the order a player meets them, and which of them make the first version (v1). This is the one list to iterate on: rules.md, ui.md and engine.md describe each phase, and point here for the order and the target (Bruce, 2026-11-17). A phase is a stage of the round (rules.md › How a game fits together) or one step of the match turn.
+Every phase of a run, in the order a player meets them. This is the one list to iterate on: rules.md, ui.md and engine.md describe each phase and point here for the order (Bruce, 2026-11-17; rewritten for revision 2, 2026-12-03). Numbers are placeholders until the simulator sets them.
 
 ```
-Phases of a game
+Phases of a run
 
-  Once a game
-    1  Title and options ..... players, bot levels, game length, timer, hints
-    2  Cut for first deal .... the lowest card deals first
+  Once a run
+    1  Title and mode ........ timed (default) or endless; challenges later
 
-  Every round
-    3  Deal and discard ...... 6 cards, sort them, throw 2 to the crib
-    4  Cut the starter ....... a jack gives the dealer 2 (his heels)
-    5  Match turns ........... one per player, in show order
-         5a  Bots' turns ...... a quick sequence of results, hands face down
-         5b  The show ......... your hand, then your crib if you dealt, counted
-                                as in cribbage; a big count wins power jokers
-         5c  Grid intro ....... the game's first turn only: what the grid is
-                                for; Start deals the grid and starts the clock
-         5d  The grid ......... trace sets, use power jokers, until the clock,
-                                a cleared board or no sets left
-         5e  Turn end ......... the best set wins a prize; the turn summary
-    6  Shop .................. spend on jokers and discovered cards
-    7  Pegging on the maze ... players take turns walking the sets they made
-                               on the grid (their plays), choosing which to play;
-                               junctions, doors, switches and jokers are the choices
-    8  (merged into 7) ....... the maze walk is the pegging (2026-11-17)
-    9  Next round ............ the deal passes left
+  Every hand
+    2  Cut for the crib ...... the low card has the crib
+    3  Target ................ shown before the deal, kept on screen
+    4  Deal and discard ...... 6 cards, sort them, throw 2 to the crib
+    5  The show .............. hand, then crib if you have it, counted as in
+                               cribbage, as steps toward the target
+    6  The grid .............. trace sets, use power jokers, until the clock,
+                               a cleared board or no sets left
+    7  Result ................ target made or missed; surplus and the
+                               clearing bonus; the best set's prize
+    8  Shop .................. spend surplus on power jokers and deck edits
 
-  Game end ................... a token exits the maze (the beta: after 3 turns)
+  Run end .................... a missed target, or hand 8 in timed play
 ```
 
-| # | Phase | Specs | In the beta now (0.21.1) | v1 target |
+| # | Phase | Specs | In the beta now (0.24.2) | Revision 2 |
 |---|---|---|---|---|
-| 1 | Title and options | concept.md › A round | Settings panel only (Game tab: Restart game); no title screen | Yes |
-| 2 | Cut for first deal | rules.md › Setup; engine.md › Classic | No: the first dealer comes from config, then the deal alternates | Yes |
-| 3 | Deal and discard | rules.md › 1; ui.md › Scene: Deal | Yes: 2 players, drag to sort, pick 2 for the crib, the discard hint | Yes |
-| 4 | Cut the starter | rules.md › 2 | Partly: the starter is dealt with the hand; no cut, no his heels | Yes, with his heels |
-| 5a | Bots' turns | rules.md › 3 | No: the bot discards, but plays no grid turn | Yes: the scoring phase summarizes the bots' scores; bots don't play their grid turns out on screen |
-| 5b | The show | rules.md › 3 › Setting up; engine.md › The opening count; ui.md › The opening count | Yes (r24), with the opening bonus (r26, from 6 in r27) | Yes |
-| 5c | Grid intro | ui.md › The opening count | Yes, on a game's first turn only (0.20.1) | Yes; wording to iterate |
-| 5d | The grid | rules.md › 3; engine.md › Match turn; ui.md › Scene: Match turn | Yes (r27) | Yes |
-| 5e | Turn end | rules.md › 3 › Ending the turn; ui.md › Scene: Turn summary | Yes: prize tier, summary, next turn | Yes |
-| 6 | Shop | rules.md › 4 | No; not designed | Yes |
-| 7 | Pegging on the maze | rules.md › 5, Moving through the maze; concept.md › The maze walk. engine.md › Classic still specs play to 31, to retire when the engine builds the maze | No; browser mock `mocks/maze-board.html` v3 (2026-11-17) | Yes: players take turns walking their grid sets as plays, chosen from a list of cards and steps, as in `mocks/maze-walk.html` |
-| 8 | Maze walk | Merged into 7 (2026-11-17) | | Smart choices decide it: which play to make, where to turn, which jokers to play, which doors to close |
-| 9 | Next round | rules.md › 6 | Yes, as the next of 3 turns: the deck carries over, the deal alternates | Yes |
-| | Game end | rules.md › Winning | After 3 turns (r23), with your steps in the summary; no winner yet, since the bot plays no grid turn | Yes: the first token to exit the maze |
+| 1 | Title and mode | revision-2.md › Play modes | Settings panel only | A mode pick before the run |
+| 2 | Cut for the crib | revision-2.md › A hand | No: the deal alternates | New |
+| 3 | Target | revision-2.md › A hand | No | New, with the target bar |
+| 4 | Deal and discard | rules.md › 1; ui.md › Scene: Deal | Yes | Yes |
+| 5 | The show | rules.md › 3 › Setting up; ui.md › The opening count | Yes, with the opening bonus | Yes; the opening bonus is cut |
+| 6 | The grid | rules.md › 3; engine.md › Match turn; ui.md › Scene: Match turn | Yes (r28), with the grid intro on the first turn | Yes; the grid intro becomes a first-run tutorial |
+| 7 | Result | rules.md › 3 › Ending the turn; ui.md › Scene: Turn summary | The turn summary and prize | Target, surplus, clearing bonus and prize, replacing the summary |
+| 8 | Shop | rules.md › 4; mocks/shop.html | No | Power jokers and deck edits; no play edits |
+| | Run end | revision-2.md › A run | After 3 turns | A missed target, or hand 8 |
 
-The first version includes every phase (Bruce, 2026-11-17). The order of work (Bruce, 2026-11-17):
-
-1. Playtest the grid (5b to 5e).
-2. Prototype pegging on the maze and the maze walk together (7 and 8), as a browser mock first, like `mocks/maze-walk.html`, to work out the turns and choices quickly; the beta follows once it plays well.
-3. Prototype the shop (6).
-4. Prototype the cut and the bots' turns (2, 4 and 5a).
-
-The two halves of a round play differently. The scoring phase (5) is solitaire: you play your grid, and the bots' scores are summarized. The maze phase (7 and 8) takes turns, player by player, and hinges on smart choices: where to turn, which jokers to apply, which doors to close. Record each change of scope in Decisions and change its row.
+The order of work (2026-12-03): the run in the engine and the simulator first, so the target curve comes from simulated runs; then the beta's hand loop; then the shop. Record each change of scope in Decisions and change its row.
 
 ## The maze
 
@@ -485,6 +466,7 @@ Before the choice, we leaned toward Fifteen Two or Pegway for an app name, with 
 | 2026-11-17 | Answers 14 to 16 (Bruce): selling discovered cards is designed after the first playtest; the engine's median 6 hands a game and about 10 hazards a game stay as they are until the playtest judges them (maze.md › Open questions 5 and 6) |
 | 2026-12-03 | After playing 0.24.1 (Bruce): the maze and the Linux port are shelved (`shelved/`), and the maze game is off by default from Mac 0.24.2. Revision 2 focuses on the grid game as a solo run: rising score targets, the shop and deck building. Multiplayer is for later and isn't considered in revision 2. The bots stay for a possible full cribbage game |
 | 2026-12-03 | Revision 2 answers (Bruce, on `revision-2.md`): the timer becomes a game option, timed play with time bonuses or untimed easy or endless play. Surplus isn't the only shop currency: playing every card on the board earns a bonus (or each card left costs). A cut decides who has the crib each hand. A missed target ends the run at once. New fixtures pause while no port is active; the specs stay true in every commit. The name is open: with the maze gone it plays more like a gem-smash game than an RPG; a movement layer driven by grid scores, in the spirit of match-3 RPG hybrids, might earn the name back |
+| 2026-12-03 | More revision 2 answers (Bruce): timed play is the default, with endless as an option and challenges as a later third mode, as games of this kind usually have. Clearing the board earns a bonus, not a cost per card left, and the bonus must be significant. Endless scores total steps and hands reached. `concept.md` › A round and Phases are rewritten for the run |
 
 ## Open questions
 

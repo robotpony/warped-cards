@@ -50,16 +50,19 @@ Later, and not in the first build: some hands have a twist that changes one rule
 
 ### Play modes
 
-The timer is a game option, set before a run (Bruce, 2026-12-03):
+Picked before a run (Bruce, 2026-12-03):
 
-- **Timed play:** the grid has a clock, and fast play earns time bonuses.
-- **Untimed play:** no clock; the stock is the limit. An easy mode, and the base for an endless mode later.
+| Mode | Clock | Ends | Score |
+|---|---|---|---|
+| Timed (the default) | The grid has a clock; fast play earns time bonuses | After hand 8, or a missed target | Total steps |
+| Endless | None; the stock is the limit | A missed target; targets keep rising past hand 8 | Total steps and hands reached |
+| Challenges (later) | Set by the challenge | Set by the challenge | Set by the challenge |
 
-Each mode needs its own target curve from the simulator.
+Timed is the default, as in most games of this kind. Each mode needs its own target curve from the simulator. Endless ending on a missed target is the commander's reading of "cumulative + rounds", to confirm.
 
 ### Clearing the board
 
-Playing every card on the board earns a bonus, or each card left at the end of a hand costs (Bruce, 2026-12-03; which one is open). It replaces the clear-board bonus in `rules.md` › Ending the turn and rewards reading the whole board, not just the best sets.
+Playing every card on the board earns a clearing bonus (Bruce, 2026-12-03). It must be big enough to chase: a placeholder of at least one shop buy (20 steps), set from the simulator so that clearing is worth trading a bigger set for. It replaces the 10-step clear-board bonus in `rules.md` › Ending the turn and rewards reading the whole board, not just the best sets.
 
 ### The shop
 
@@ -90,7 +93,7 @@ The best set's prize tier stays (`rules.md` › Ending the turn), as a power jok
 
 In:
 
-- A run mode in the engine: targets, surplus, the crib every other hand, run end.
+- A run in the engine: targets, surplus, the cut for the crib, the clearing bonus, run end, timed and endless modes.
 - `cribmaze-sim` running whole runs with `MatchBot`, to set the target curve and shop prices.
 - The shop in the engine and the beta, from `mocks/shop.html` minus play edits.
 - The beta's hand loop rebuilt around the four stages, with the target bar.
@@ -99,20 +102,18 @@ Out:
 
 - The maze, pegging, duels and maze bots (shelved).
 - Bots as opponents and any multiplayer (later, Bruce 2026-12-03).
-- Twists, discovered cards in the shop, and badges (after the first playtest).
+- Twists, challenges, discovered cards in the shop, and badges (after the first playtest).
 - The Linux port (shelved).
 
 ## Open questions
 
-1. Clearing the board: a bonus for playing every card, or a cost for each card left? A cost per card is felt on every hand; a bonus only when it's earned.
-2. Which mode is the default: timed or untimed? And how big are time bonuses?
-3. Endless play: how does it end, and what does it score? (`concept.md` › Later ideas has the same question for the maze.)
-4. The name. Without the maze it plays like a gem-smash game, not an RPG. A movement layer driven by grid scores (match-3 RPG hybrids do this) might earn the RPG back; that's a design question for after the first run plays.
+1. Time bonuses: what earns them (a fast set, a cleared board) and are they seconds or steps?
+2. Endless: does it end at the first missed target? (The commander's reading.)
+3. The name. Without the maze it plays like a gem-smash game, not an RPG. A movement layer driven by grid scores (match-3 RPG hybrids do this) might earn the RPG back; that's a design question for after the first run plays.
 
-Answered 2026-12-03 (Bruce): the timer is a mode; surplus plus a clearing bonus pay for the shop; a cut decides the crib; a missed target ends the run; new fixtures pause while no port is active.
+Answered 2026-12-03 (Bruce): timed play is the default, with endless and later challenges as modes; surplus plus a significant clearing bonus pay for the shop; a cut decides the crib; a missed target ends the run; endless scores total steps and hands reached; new fixtures pause while no port is active.
 
 ## Next steps
 
-1. Bruce answers open questions 1 and 2, or marks this draft up.
-2. Rewrite `concept.md` › A round and Phases for the run.
-3. Engine and simulator first, for the target curve; then the beta's hand loop.
+1. Rewrite `concept.md` › A round and Phases for the run (done 2026-12-03).
+2. Engine and simulator first, for the target curve; then the beta's hand loop.
