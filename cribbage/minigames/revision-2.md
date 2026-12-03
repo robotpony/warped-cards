@@ -1,10 +1,10 @@
 # Crib RPG revision 2: the grid run
 
-Status: draft for Bruce, 2026-12-03. Nothing here is decided beyond the direction in `concept.md` › Decisions (2026-12-03). Every number is a placeholder until the simulator sets it.
+Status: draft, 2026-12-03. Bruce answered the first open questions the same day (`concept.md` › Decisions, 2026-12-03); they're folded in below. Every number is a placeholder until the simulator sets it.
 
 ## Summary
 
-Revision 2 makes the scoring grid the whole game: a solo run of hands, each with a score target that rises as you go. Steps you score past the target pay for the shop, and the shop and prizes build your deck for the hands ahead. Miss a target and the run ends. Bots, the maze and multiplayer are out.
+Revision 2 makes the scoring grid the whole game: a solo run of hands, each with a score target that rises as you go. Steps you score past the target pay for the shop, and the shop and prizes build your deck for the hands ahead. Miss a target and the run ends at once. Bots, the maze and multiplayer are out.
 
 ## Problem
 
@@ -24,14 +24,14 @@ Hand 4 of 8 .................................... Target 160
   3  The grid ..... trace sets against the clock; a bar fills
                     toward the target
   4  Result ....... made it: surplus steps, prize, shop
-                    missed it: the run ends
+                    missed it: the run ends at once
 ```
 
 Every hand has the same four stages, in the same order, with the target on screen the whole time. That is the fix for unclear pacing: one loop, one number to beat.
 
 - **The target** shows on the deal screen and as a bar on the grid. Passing it lights the bar; the rest of the turn is surplus.
 - **Surplus is money.** Steps past the target pay for the shop. This links a hand's score to what comes next, the way the maze tried to.
-- **The crib** goes to you every other hand. Crib hands score more and carry a bigger target, which gives the run a rhythm of small and big hands.
+- **The crib** goes by a cut each hand, as in cribbage: cut low and it's yours. Crib hands score more, so the target is set after the cut, bigger with the crib.
 - **The show** still counts the hand and crib as steps toward the target. It stays because it's where cribbage skill pays first.
 
 ### A run
@@ -40,17 +40,30 @@ Every hand has the same four stages, in the same order, with the target on scree
 Run ............................................ 8 hands
 
   Hand 1  2  3  4  5  6  7  8
-  Crib       x     x     x     x
-  Target rises each hand; hand 8 is the last
+  A cut before each deal: crib or no crib
+  Target rises each hand, bigger on crib hands; hand 8 is the last
 ```
 
 A run is 8 hands (placeholder). Win by meeting every target; the run's total steps is the score to beat next time. The deck lasts the run, as it lasts the game now: made cards stay in and burned cards stay out.
 
 Later, and not in the first build: some hands have a twist that changes one rule (no starter, a smaller grid, one suit scores nothing), shown before the deal.
 
+### Play modes
+
+The timer is a game option, set before a run (Bruce, 2026-12-03):
+
+- **Timed play:** the grid has a clock, and fast play earns time bonuses.
+- **Untimed play:** no clock; the stock is the limit. An easy mode, and the base for an endless mode later.
+
+Each mode needs its own target curve from the simulator.
+
+### Clearing the board
+
+Playing every card on the board earns a bonus, or each card left at the end of a hand costs (Bruce, 2026-12-03; which one is open). It replaces the clear-board bonus in `rules.md` › Ending the turn and rewards reading the whole board, not just the best sets.
+
 ### The shop
 
-After every hand you make, you visit the shop and pay with surplus steps. It keeps the parts of `rules.md` › 4 that build a deck: power jokers, and deck edits (clone, paint, nudge, a made card, burn a card), with the reroll and at most 3 buys. Play edits (dye, join, save) go, since they were for maze plays. Surplus you don't spend is lost, so a big hand pays off only in the shop that follows it.
+After every hand you make, you visit the shop and pay with surplus steps and the clearing bonus. It keeps the parts of `rules.md` › 4 that build a deck: power jokers, and deck edits (clone, paint, nudge, a made card, burn a card), with the reroll and at most 3 buys. Play edits (dye, join, save) go, since they were for maze plays. Surplus you don't spend is lost, so a big hand pays off only in the shop that follows it.
 
 ### Prizes
 
@@ -91,15 +104,15 @@ Out:
 
 ## Open questions
 
-1. Does the timer stay? With a target, the clock is the pressure; a card budget (the stock as the resource) is the other choice, and would make the run calmer.
-2. Is surplus the only currency, or do prizes also pay? One currency is simpler.
-3. Who deals the crib hands: always you every other hand, or a cut? The proposal says every other hand, for rhythm.
-4. Does a missed target end the run, or cost a life (say 2 misses a run)? Ending at once is clearer; lives are kinder for a first playtest.
-5. Do the written-to-port rules (spec and fixture in every commit) stay while revision 2's design moves fast? The port is shelved, so the cost buys nothing for now. Keeping `engine.md` and `ui.md` true is still worth it; fixtures for every change may not be.
-6. Name: is it still Crib RPG once the maze and pegging are gone?
+1. Clearing the board: a bonus for playing every card, or a cost for each card left? A cost per card is felt on every hand; a bonus only when it's earned.
+2. Which mode is the default: timed or untimed? And how big are time bonuses?
+3. Endless play: how does it end, and what does it score? (`concept.md` › Later ideas has the same question for the maze.)
+4. The name. Without the maze it plays like a gem-smash game, not an RPG. A movement layer driven by grid scores (match-3 RPG hybrids do this) might earn the RPG back; that's a design question for after the first run plays.
+
+Answered 2026-12-03 (Bruce): the timer is a mode; surplus plus a clearing bonus pay for the shop; a cut decides the crib; a missed target ends the run; new fixtures pause while no port is active.
 
 ## Next steps
 
-1. Bruce answers the open questions, or marks this draft up.
-2. Record the decisions in `concept.md` › Decisions and rewrite `concept.md` › A round and Phases for the run.
+1. Bruce answers open questions 1 and 2, or marks this draft up.
+2. Rewrite `concept.md` › A round and Phases for the run.
 3. Engine and simulator first, for the target curve; then the beta's hand loop.

@@ -133,7 +133,7 @@ For every session working on the Swift build, not just porters:
 
 - A change to engine behaviour, an action, an event, a field or the record format MUST update engine.md in the same commit. A change to how a scene looks, plays or takes input MUST update ui.md in the same commit.
 - New numbers or tables go in config, and the config section of engine.md shows the file's shape.
-- New behaviour comes with a fixture a port can check, not only a Swift test. If the golden records don't reach it, add a record or a fixture case (fixtures/README.md › What the records don't reach yet).
+- New behaviour comes with a fixture a port can check, not only a Swift test. If the golden records don't reach it, add a record or a fixture case (fixtures/README.md › What the records don't reach yet). Paused while no port is active (Bruce, 2026-12-03): the specs stay true in every commit, but new fixtures wait until a port restarts or a behaviour settles. Existing fixtures and golden records MUST still pass.
 - Specs describe behaviour in plain words. They MUST NOT lean on one language's ideas (Swift's `Codable`, optionals, protocols, JS objects). Name the data, its order and its encoding.
 - `cribbage/minigames/fixtures/spec.test.js` (run by `scripts/check.sh`) fails when engine.md misses an action, an event or a field, when a config file's shape changes, or when the status lines fall behind the rules or spec version. Fix the spec, don't loosen the test.
 

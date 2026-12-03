@@ -20,7 +20,7 @@ Swift is the first build, not the only one: Linux and Windows ports are planned 
 - The specs are the source of truth. A change to engine behaviour, an action, an event, a field or the record format updates `engine.md` in the same commit; a change to how a scene looks, plays or takes input updates `cribbage/minigames/ui.md`. The Swift is never the only place a behaviour is written down.
 - Specs describe data, order and encoding in plain words, with no Swift-only ideas (Codable, optionals, protocols). Wire formats follow `engine.md` › Records › Encoding, not a language default.
 - Rules math is integers with a stated rounding mode; ordering and tie-breaks are stated; randomness only from the named dice streams (`PORTING.md` › Same game, every build).
-- New behaviour comes with a fixture a port can check, not only a Swift test (`cribbage/minigames/fixtures/README.md`).
+- New behaviour comes with a fixture a port can check, not only a Swift test (`cribbage/minigames/fixtures/README.md`). Paused while no port is active (Bruce, 2026-12-03): new fixtures wait until a port restarts or a behaviour settles, but existing fixtures and golden records must still pass.
 - Platform-specific work (haptics, audio, shaders, file locations) sits behind an interface with a neutral description in `ui.md` › Platform seams. Assets stay in open formats.
 - `engine/swift/` must keep building on Linux, so the shelved port can come back: Foundation only, same package and library names, no actors or async (`PORTING.md` › Layout).
 - `fixtures/spec.test.js` checks the spec against the Swift code. When it fails, fix the spec; don't loosen the test.
