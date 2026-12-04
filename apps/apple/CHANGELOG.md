@@ -2,6 +2,12 @@
 
 Crib RPG for Mac (called Crib Maze before 0.17.0) and its beta, Noddy Yookerspiel: changes a player would notice, newest first. Versions are `major.minor.patch`, pre-1.0 (PORTING.md › Versions). Spec changes are in the top-level [CHANGELOG.md](../../CHANGELOG.md).
 
+## 0.25.1 — 2026-12-03
+
+### Fixed
+
+- The target tag no longer covers the stock in the top right corner. The line under your steps now says "target made" once you pass it.
+
 ## 0.25.0 — 2026-12-03
 
 ### Added

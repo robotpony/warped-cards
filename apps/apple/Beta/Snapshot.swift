@@ -35,8 +35,8 @@ import SwiftUI
         if let dir = value("--film") { Film.run(session, cue: value("--cue") ?? "deal", to: dir, seed: value("--seed").flatMap(UInt64.init) ?? 1); return }
         guard let out = value("--snapshot") else { return }
         session.animate = false
-        // `--screen title|choose|cut|result [--run timed|endless] [--seed N] [--target N]`: revision 2's
-        // screens (ui.md › Scene: Title to Scene: Result). `result` plays hand 1 with the medium bot;
+        // `--screen title|choose|cut|play|result [--run timed|endless] [--seed N] [--target N] [--moves K]`: revision 2's
+        // screens (ui.md › Scene: Title to Scene: Result). `result` plays hand 1 with the medium bot, `play` K of its moves;
         // `--target` overrides the run's start target, so a miss can be shown.
         if let screen = value("--screen") { runScreen(session, screen, to: out, value: value); return }
         // The old reference shots play the grid game; `--maze` plays a game around the maze.
@@ -235,7 +235,7 @@ import SwiftUI
             }
             session.settings.run = mode
             session.newTurn(seed: value("--seed").flatMap(UInt64.init) ?? 42)
-            if screen == "result" {
+            if screen == "result" || screen == "play" {
                 session.toDeal()
                 if let d = session.dealing {
                     for c in Deal.classicKeep(d.dealt.player).thrown { session.togglePick(c) }
@@ -243,7 +243,8 @@ import SwiftUI
                 }
                 session.toGrid()
                 session.dismissWarning()
-                while !session.over { session.botMove(); session.dismissWarning() }
+                var moves = Int(value("--moves") ?? "") ?? 3
+                while !session.over && (screen == "result" || moves > 0) { session.botMove(); session.dismissWarning(); moves -= 1 }
             }
         }
         render(session, to: out)

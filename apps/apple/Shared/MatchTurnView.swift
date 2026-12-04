@@ -133,7 +133,8 @@ struct PhoneView: View {
                     .onGeometryChange(for: CGPoint.self, of: { g in
                         let f = g.frame(in: .named("phone")); return CGPoint(x: f.minX + 24, y: f.midY)
                     }) { session.playback.stepsAt = $0 }
-                Text(stepsCaption).font(Theme.font(13, .medium)).opacity(0.75)
+                Text(stepsCaption).font(Theme.font(13, .medium))
+                    .foregroundStyle(targetMade ? Theme.cyan : Theme.feltText).opacity(targetMade ? 1 : 0.75)
             }
             Spacer()
             // The stock, face down; an empty outline once it runs out.
@@ -153,11 +154,13 @@ struct PhoneView: View {
         }
     }
 
-    /// Under the step count: the hand's target in a run, else what the number is.
+    private var targetMade: Bool { session.target.map { session.shownSteps >= $0 } ?? false }
+    /// Under the step count: the hand's target in a run (or how far past it), else what the number is.
     private var stepsCaption: String {
         guard let t = session.target, let g = session.game else { return "steps scored" }
         let hand = g.turns > 0 ? "hand \(g.turn) of \(g.turns)" : "hand \(g.turn)"
-        return "of \(t) to beat · \(hand)"
+        let s = session.shownSteps
+        return s >= t ? "target made +\(s - t) · \(hand)" : "of \(t) to beat · \(hand)"
     }
 
     /// In a run, the target bar: it fills toward the hand's target and lights once it's passed
@@ -174,12 +177,6 @@ struct PhoneView: View {
                 }
             }
             .frame(height: 10)
-            .overlay(alignment: .trailing) {
-                Text(made ? "TARGET MADE +\(session.shownSteps - target)" : "TARGET \(target)").font(Theme.font(10, .bold)).tracking(0.8)
-                    .padding(.horizontal, 6).frame(height: 16)
-                    .background(Capsule().fill(made ? Theme.cyan : Theme.gold)).foregroundStyle(Theme.felt)
-                    .offset(y: -15)
-            }
             .help("Steps toward this hand's target")
         } else {
             GeometryReader { g in

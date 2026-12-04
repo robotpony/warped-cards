@@ -147,7 +147,7 @@ When the run is over (a missed target, or hand 8 of a timed run made), the deck 
 
 ### The target bar
 
-In a run, the header's progress track becomes the target bar: 10 pt tall, filling `gold` toward the hand's target as steps land (`fx.json` › motions.screens.target, 400 ms ease out), with a capsule above its right end reading "TARGET 245". Once the steps reach the target the fill and capsule turn `cyan`, the glow grows, and the capsule reads "TARGET MADE +17". Under the steps number, "steps scored" becomes "of 245 to beat · hand 3 of 8" ("· hand 3" in endless).
+In a run, the header's progress track becomes the target bar: 10 pt tall, filling `gold` toward the hand's target as steps land (`fx.json` › motions.screens.target, 400 ms ease out), and under the steps number "steps scored" becomes "of 245 to beat · hand 3 of 8" ("· hand 3" in endless). Once the steps reach the target the fill turns `cyan`, the glow grows, and the line reads "target made +17 · hand 3 of 8" in full `cyan`. There is no tag on the bar (0.25.1): the stock and its count badge sit at the header's right, with no room for one.
 
 ## Layout
 
