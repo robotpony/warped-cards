@@ -1,6 +1,6 @@
 # Porting
 
-Status: draft 2, 2026-11-22. Spec 20, rules r28, Apple build 0.24.0. The Linux port is shelved and `apps/linux/` removed (2026-12-03): [shelved/linux-port.md](shelved/linux-port.md).
+Status: draft 2, 2026-12-03. Spec 21, rules r29, Apple build 0.25.0. The Linux port is shelved and `apps/linux/` removed (2026-12-03): [shelved/linux-port.md](shelved/linux-port.md).
 
 ## Summary
 

@@ -84,14 +84,25 @@ struct PhoneView: View {
                 Color.clear.contentShape(Rectangle()).onTapGesture { session.playback.tap() }
             }
         }
-        .overlay { if let i = session.gridIntro { GridIntroCard(intro: i) { session.startGrid() } } }
         .overlay { Toast(text: session.toast) }
         .overlay { if let left = session.warning { WarningCard(left: left, cost: session.config?.rules.match.leftOverCost ?? 2) { session.dismissWarning() } } }
         .overlay { if let topic = session.info { InfoCard(topic: topic, session: session) { session.info = nil } } }
-        .overlay { if session.over { SummaryView(session: session) } }
+        .overlay {
+            if session.over && session.screen == .play {
+                if session.runMode != nil { RunResultView(session: session) } else { SummaryView(session: session) }
+            }
+        }
         .overlay { if session.mazeScene.on { MazeView(session: session) } }
-        .overlay { if session.dealing != nil { DealView(session: session) } }
+        .overlay { if session.dealing != nil && session.cutShown == nil { DealView(session: session) } }
         .overlay { if session.botsFirst != nil { BotTurnsView(session: session) } }
+        .overlay { if let c = session.cutShown { CutView(cut: c) { session.toDeal() }.transition(.opacity) } }
+        .overlay {
+            switch session.screen {
+            case .title: TitleView { session.toChoose() }.transition(.opacity)
+            case .choose: ChooseView { session.startRun($0) }.transition(.opacity)
+            case .play: EmptyView()
+            }
+        }
         .clipShape(RoundedRectangle(cornerRadius: 42, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 42, style: .continuous).stroke(Theme.bezel, lineWidth: 10).padding(-5))
     }
@@ -122,7 +133,7 @@ struct PhoneView: View {
                     .onGeometryChange(for: CGPoint.self, of: { g in
                         let f = g.frame(in: .named("phone")); return CGPoint(x: f.minX + 24, y: f.midY)
                     }) { session.playback.stepsAt = $0 }
-                Text("steps scored").font(Theme.font(13, .medium)).opacity(0.75)
+                Text(stepsCaption).font(Theme.font(13, .medium)).opacity(0.75)
             }
             Spacer()
             // The stock, face down; an empty outline once it runs out.
@@ -142,17 +153,46 @@ struct PhoneView: View {
         }
     }
 
-    private var track: some View {
-        GeometryReader { g in
-            ZStack(alignment: .leading) {
-                Capsule().fill(Theme.feltText.opacity(0.15))
-                Capsule().fill(Theme.gold).frame(width: g.size.width * min(1, max(0, CGFloat(session.shownSteps) / 121)))
-                    .shadow(color: Theme.gold.opacity(0.7), radius: 3)
-                    .animation(fx.motions.board.stepsCount.animation(), value: session.shownSteps)
+    /// Under the step count: the hand's target in a run, else what the number is.
+    private var stepsCaption: String {
+        guard let t = session.target, let g = session.game else { return "steps scored" }
+        let hand = g.turns > 0 ? "hand \(g.turn) of \(g.turns)" : "hand \(g.turn)"
+        return "of \(t) to beat · \(hand)"
+    }
+
+    /// In a run, the target bar: it fills toward the hand's target and lights once it's passed
+    /// (ui.md › The target bar). Otherwise the old 121-step track.
+    @ViewBuilder private var track: some View {
+        if let target = session.target, target > 0 {
+            let made = session.shownSteps >= target
+            GeometryReader { g in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Theme.feltText.opacity(0.15))
+                    Capsule().fill(made ? Theme.cyan : Theme.gold).frame(width: g.size.width * min(1, max(0, CGFloat(session.shownSteps) / CGFloat(target))))
+                        .shadow(color: (made ? Theme.cyan : Theme.gold).opacity(made ? 0.9 : 0.7), radius: made ? 6 : 3)
+                        .animation(fx.motions.screens.target.animation(), value: session.shownSteps)
+                }
             }
+            .frame(height: 10)
+            .overlay(alignment: .trailing) {
+                Text(made ? "TARGET MADE +\(session.shownSteps - target)" : "TARGET \(target)").font(Theme.font(10, .bold)).tracking(0.8)
+                    .padding(.horizontal, 6).frame(height: 16)
+                    .background(Capsule().fill(made ? Theme.cyan : Theme.gold)).foregroundStyle(Theme.felt)
+                    .offset(y: -15)
+            }
+            .help("Steps toward this hand's target")
+        } else {
+            GeometryReader { g in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Theme.feltText.opacity(0.15))
+                    Capsule().fill(Theme.gold).frame(width: g.size.width * min(1, max(0, CGFloat(session.shownSteps) / 121)))
+                        .shadow(color: Theme.gold.opacity(0.7), radius: 3)
+                        .animation(fx.motions.board.stepsCount.animation(), value: session.shownSteps)
+                }
+            }
+            .frame(height: 6)
+            .help("Progress along a 121-step main route")
         }
-        .frame(height: 6)
-        .help("Progress along a 121-step main route")
     }
 
     private var bottom: some View {
@@ -277,39 +317,6 @@ struct WarningCard: View {
             .background(RoundedRectangle(cornerRadius: 16).fill(Theme.paper).shadow(color: .black.opacity(0.55), radius: 16, y: 12))
             .padding(.horizontal, 20)
         }
-    }
-}
-
-/// The grid intro (ui.md › The opening count): after the hand and crib are counted, what the grid
-/// is for, over the empty board. Start deals the grid in and starts the timer.
-struct GridIntroCard: View {
-    let intro: GameSession.GridIntro
-    let start: () -> Void
-    var body: some View {
-        ZStack {
-            Color.black.opacity(0.25)
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Score the grid").font(Theme.font(22, .bold))
-                Text("Your \(intro.counted) counted \(intro.steps) step\(intro.steps == 1 ? "" : "s").")
-                Text("Collect more steps for your step counter by matching crib hands on the grid. Drag across touching cards that make fifteens, pairs, runs or flushes.")
-                if let n = intro.maxEdgeCards {
-                    Text((n == 1 ? "A set can use one card from your hand or crib" : "A set can use up to \(n) cards from your hand and crib")
-                         + (intro.starterJoins ? ", and the starter joins every set." : "."))
-                } else if intro.starterJoins {
-                    Text("The starter joins every set.")
-                }
-                Text(intro.timerSeconds > 0 ? "Start \u{00B7} \(intro.timerSeconds / 60):\(String(format: "%02d", intro.timerSeconds % 60)) on the clock" : "Start")
-                    .font(Theme.font(15, .semibold)).frame(maxWidth: .infinity).padding(.vertical, 9)
-                    .background(RoundedRectangle(cornerRadius: 10).fill(Theme.felt)).foregroundStyle(Theme.feltText)
-                    .contentShape(Rectangle()).onTapGesture(perform: start).padding(.top, 4)
-            }
-            .font(Theme.font(15, .regular)).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
-            .foregroundStyle(Theme.ink)
-            .padding(.horizontal, 18).padding(.top, 18).padding(.bottom, 14)
-            .background(RoundedRectangle(cornerRadius: 16).fill(Theme.paper).shadow(color: .black.opacity(0.55), radius: 16, y: 12))
-            .padding(.horizontal, 20)
-        }
-        .transition(.opacity)
     }
 }
 
@@ -578,19 +585,11 @@ struct SidePanel: View {
     }
 
     @ViewBuilder private var game: some View {
-        GroupBox(session.game.map { "Game: turn \($0.over ? $0.turns : $0.turn) of \($0.turns)" } ?? "Game") {
+        GroupBox(gameTitle) {
             VStack(alignment: .leading, spacing: 6) {
-                Toggle("You deal the first turn (then it alternates)", isOn: $session.settings.dealer)
-                Toggle("\(session.config?.rules.match.timerSeconds ?? 180) s timer", isOn: $session.settings.timer)
-                Toggle("Deal: pick your crib cards first", isOn: $session.settings.deal)
+                // A run sets the deal, the crib (by the cut) and the clock (by its mode); the maze is
+                // shelved (shelved/maze.md), so its settings are gone from here.
                 Toggle("Hints when you're stuck", isOn: $session.settings.hints)
-                // maze.md: whole games around the maze, against 1 or 2 bots. Takes effect at the next new game.
-                Toggle("Maze game (next new game)", isOn: $session.settings.mazeGame)
-                Picker("Bots (next new game)", selection: $session.settings.bots) { Text("1").tag(1); Text("2 (5 cards each)").tag(2) }
-                    .disabled(!session.settings.mazeGame)
-                Picker("Bots' maze style", selection: $session.settings.mazeStyle) {
-                    ForEach((session.config?.bots.maze?.styles ?? []).map(\.id), id: \.self) { Text($0.capitalized).tag($0) }
-                }.disabled(!session.settings.mazeGame)
                 Picker("Hand", selection: $session.settings.hand) { Text("Random").tag("random"); Text("Strong (4♥ 5♣ 6♦ J♠, 5♠)").tag("strong") }
                 HStack {
                     // The field shows this turn's seed; type another to replay it, or leave it blank for a random deal.
@@ -600,6 +599,7 @@ struct SidePanel: View {
                 }
                 // Plays this game again from its first turn, with the same seed, so the same deal.
                 Button("Restart game") { session.newGame(seed: session.seed) }
+                Button("Back to the game choice") { session.toChoose() }
             }.frame(maxWidth: .infinity, alignment: .leading)
         }
         if let b = session.breakdown {
@@ -670,6 +670,11 @@ struct SidePanel: View {
     }
 
     private var build: String { Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?" }
+    private var gameTitle: String {
+        guard let g = session.game else { return "Game" }
+        if let m = g.mode { return "\(m == "endless" ? "Endless" : "Timed") run: hand \(g.over ? g.results.count : g.turn)" + (g.turns > 0 ? " of \(g.turns)" : "") }
+        return "Game: turn \(g.over ? g.turns : g.turn) of \(g.turns)"
+    }
 }
 
 /// The card counter beside the help line: one pip per card a set may pick, lit as you pick them.

@@ -2,6 +2,25 @@
 
 Crib RPG for Mac (called Crib Maze before 0.17.0) and its beta, Noddy Yookerspiel: changes a player would notice, newest first. Versions are `major.minor.patch`, pre-1.0 (PORTING.md › Versions). Spec changes are in the top-level [CHANGELOG.md](../../CHANGELOG.md).
 
+## 0.25.0 — 2026-12-03
+
+### Added
+
+- A title screen, then a game choice: Timed (8 hands, 3 minutes on the grid each), Endless (no clock, targets keep rising until you miss one), and Challenges, coming later.
+- Each hand opens with a cut for the crib: the low card has it. Then you see the hand's target, which is higher when the crib is yours.
+- A target bar above the grid fills as you score and lights up once you pass the target.
+- After each hand, the result shows your surplus, the clearing bonus and your prize. Miss a target and the run ends there, with your score.
+
+### Changed
+
+- Playing every card on the board now earns a 20 step clearing bonus (was 10).
+- A big hand or crib count no longer wins power jokers.
+
+### Removed
+
+- The card that explained the grid before your first turn.
+- The settings for who deals first, the timer, the deal and the maze game: a run decides these itself.
+
 ## 0.24.2 — 2026-12-03
 
 ### Changed

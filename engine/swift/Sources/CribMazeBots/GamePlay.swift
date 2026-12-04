@@ -8,8 +8,10 @@ import GameKit
 extension MatchBot {
     /// Plays `run` to the end of the game. Every step, the opening one aside, goes to `onStep`.
     /// The game clock moves on `msPerAction` per action. The bot draws from `dice`, its own.
+    /// `timed`: a grid turn with its timer on ends (`timeUp`) once its actions have taken the
+    /// timer's seconds at `msPerAction` each, as a person at that pace would run out of time.
     public func play(_ run: inout GameRun<CribMazeGame>, options: CribMazeGame.HandOptions, dice: inout Dice, msPerAction: Int,
-                     reachActions: Int = 5, mazeStyles: [String] = [], onStep: (Step<CribMazeGame>) throws -> Void) throws {
+                     reachActions: Int = 5, mazeStyles: [String] = [], timed: Bool = false, onStep: (Step<CribMazeGame>) throws -> Void) throws {
         var clock = 0, acted = 0, ends: [Int: Int] = [:]
         func send(_ a: CribMazeGame.Action, by player: PlayerID?) throws {
             clock += msPerAction
@@ -29,6 +31,11 @@ extension MatchBot {
                 let keep = Deal.classicKeep(dealt.player, scoring: s.config.files.rules.scoring)
                 try send(.discard(thrown: keep.thrown.map(CardRef.init), kept: keep.keep.sorted { $0.id < $1.id }.map(CardRef.init)), by: seat)
             case .playing(let t):
+                let limit = t.config.rules.match.timerSeconds * 1000
+                if timed, limit > 0, acted * msPerAction >= limit {
+                    try send(.match(.timeUp), by: nil)
+                    continue
+                }
                 acted += 1
                 try send(.match(choose(t, dice: &dice)), by: seat)
                 for (id, end) in ends.sorted(by: { $0.key < $1.key }) where end <= acted {

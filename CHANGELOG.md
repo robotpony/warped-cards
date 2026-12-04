@@ -2,6 +2,22 @@
 
 Spec changes, newest first: what a port has to change to stay in step (PORTING.md › Versions). The spec version is `specVersion` in [spec.json](cribbage/minigames/spec.json). Each platform's builds have their own changelog, such as [apps/apple/CHANGELOG.md](apps/apple/CHANGELOG.md).
 
+## spec 21 — 2026-12-03
+
+Rules r29.
+
+### Added
+
+- The run (engine.md › The run): a game with a mode, `timed` or `endless`, set by the game config's `run` and needing rules.json's `run`. Each hand cuts for the crib on the new `cut` dice stream before the deal, then sets a target from the mode's curve. A missed target ends the run; a timed run ends cleared after `run.hands`.
+- Game events `cut` (player, bot, recuts, crib), `target` (hand, steps, crib) and `runEnd` (mode, hands, steps, cleared); `handEnd`'s result gains `target`.
+- rules.json `run`: hands, cribUplift, and start and rise for each mode.
+- fx.json `motions.screens`: fade, cut and target (ui.md › Scene: Title to Scene: Result).
+
+### Changed
+
+- rules.json: `clearBonus` is 20 steps (was 10), and `opening.bonus` is removed.
+- The golden records are re-recorded.
+
 ## spec 20 — 2026-11-22
 
 Rules unchanged (r28).

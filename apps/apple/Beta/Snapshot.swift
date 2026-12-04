@@ -35,6 +35,10 @@ import SwiftUI
         if let dir = value("--film") { Film.run(session, cue: value("--cue") ?? "deal", to: dir, seed: value("--seed").flatMap(UInt64.init) ?? 1); return }
         guard let out = value("--snapshot") else { return }
         session.animate = false
+        // `--screen title|choose|cut|result [--run timed|endless] [--seed N] [--target N]`: revision 2's
+        // screens (ui.md › Scene: Title to Scene: Result). `result` plays hand 1 with the medium bot;
+        // `--target` overrides the run's start target, so a miss can be shown.
+        if let screen = value("--screen") { runScreen(session, screen, to: out, value: value); return }
         // The old reference shots play the grid game; `--maze` plays a game around the maze.
         session.settings.mazeGame = args.contains("--maze")
         // `--two-bots`: a maze game with 2 bots and the 3-player deal (5 each, 1 to the crib); with
@@ -78,8 +82,6 @@ import SwiftUI
         }
         // Toasts from the deal (an extra card's prize) would cover the board: hidden unless `--toast`.
         if !args.contains("--toast") { session.hideToast() }
-        // `--intro`: the grid intro card over the empty board, after the opening count (0.20.0).
-        if args.contains("--intro") { session.snapshotIntro(); render(session, to: out); exit(0) }
         // `--opening hand|crib [--stage N]`: the opening count (r24) over the empty board, played
         // instantly to its hold, or stopped at its Nth wait.
         if let what = value("--opening"), let e = session.events.first(where: { if case .opening(what, _, _, _, _, _, _, _) = $0 { return true }; return false }) {
@@ -220,6 +222,32 @@ import SwiftUI
             while !session.over { session.botMove(); session.dismissWarning() }
             if session.moreTurns { session.nextTurn() } else { break }
         }
+    }
+
+    static func runScreen(_ session: GameSession, _ screen: String, to out: String, value: (String) -> String?) {
+        switch screen {
+        case "title": session.screen = .title
+        case "choose": session.screen = .choose
+        default:
+            let mode = value("--run") ?? "timed"
+            if let t = value("--target").flatMap(Int.init) {
+                session.setRunStart(t)
+            }
+            session.settings.run = mode
+            session.newTurn(seed: value("--seed").flatMap(UInt64.init) ?? 42)
+            if screen == "result" {
+                session.toDeal()
+                if let d = session.dealing {
+                    for c in Deal.classicKeep(d.dealt.player).thrown { session.togglePick(c) }
+                    session.throwToCrib()
+                }
+                session.toGrid()
+                session.dismissWarning()
+                while !session.over { session.botMove(); session.dismissWarning() }
+            }
+        }
+        render(session, to: out)
+        exit(0)
     }
 
     static func render(_ session: GameSession, to out: String) {

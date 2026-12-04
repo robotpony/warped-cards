@@ -120,6 +120,40 @@ Set 2026-11-15 (concept.md › Decisions). A hand is one round: one deal, with e
 - Prizes SHOULD change results often enough to matter, but a player with no prizes SHOULD still be able to win.
 - Classic cribbage stays the baseline for pegging and hands, measured in our own simulator. It no longer sets the game's length.
 
+## Run targets
+
+Set 2026-12-03 for revision 2's first prototype (rules r29, `rules.json` › run), from `cribmaze-sim grid-run`: the medium bot in the player's seat, its classic keep, a person's pace (4 s an action), 1,000 runs from seed 1. Placeholders until people play them.
+
+A target is `start` + `rise` × (hand − 1), plus `cribUplift` on a hand with the crib. The aim (Bruce, 2026-12-03): a timed run clears about 1 run in 3, with most misses after hand 4.
+
+| Hand | Mean steps | p10 | p50 | p90 | With the crib, p50 | Without, p50 | Timed target (no crib, crib) |
+|---|---|---|---|---|---|---|---|
+| 1 | 226 | 181 | 223 | 275 | 235 | 206 | 125, 150 |
+| 2 | 249 | 190 | 239 | 314 | 255 | 223 | 156, 181 |
+| 4 | 306 | 216 | 282 | 408 | 300 | 266 | 218, 243 |
+| 6 | 374 | 243 | 332 | 541 | 361 | 307 | 280, 305 |
+| 8 | 462 | 282 | 401 | 700 | 431 | 374 | 342, 367 |
+| 12 | 632 | 360 | 550 | 1,027 | 580 | 516 | endless only |
+| 16 | 870 | 447 | 748 | 1,506 | 781 | 690 | endless only |
+
+A hand's steps rise as the run goes on, because made cards stay in the deck and power jokers carry. The spread widens just as fast: some decks snowball.
+
+| Curve (start, rise, crib) | Mode | Cleared | Misses after hand 4 | Hands reached, p50 and p90 |
+|---|---|---|---|---|
+| 160, 20, 30 | timed | 37% | 41% | 6, 8 |
+| 130, 30, 30 | timed | 31% | 64% | 6, 8 |
+| **125, 31, 25** (chosen) | timed | 32% | 69% | 7, 8 |
+| 120, 32, 30 | timed | 30% | 69% | 6, 8 |
+| 125, 31, 25 | endless | 12% reach hand 30 | 76% | 7, 30 |
+| **125, 35, 25** (chosen) | endless | 6% reach hand 30 | 68% | 6, 13 |
+| 125, 40, 25 | endless | 3% reach hand 30 | 54% | 5, 9 |
+
+Limits:
+
+- At 4 s an action, the bot never runs out the 180 s clock: its turns end on a cleared board (78% of hands) or when no sets are left. So timed and endless play the same for the bot, and endless only differs by having no hand limit. A person is slower and will feel the clock; the targets need play to check.
+- About 6% of endless runs snowball past hand 30; endless may need a steeper rise later in the run.
+- One bot level and one keep strategy. Weak and strong bots aren't measured yet.
+
 ## App telemetry
 
 Decided 2026-11-14, revised the same day: only the beta app records games ([ARCHITECTURE.md](../../ARCHITECTURE.md) › GameRecord). Release builds don't record or send logs. A later idea is to send only a game's seed, config and actions, since seeded shuffles let a game be rebuilt from them (`ARCHITECTURE.md` › Later ideas); if that's ever taken up, these rules apply:

@@ -37,6 +37,11 @@
       "look":  { "type": "easeOut", "ms": 300 },
       "wedge": { "type": "linear", "ms": 1000 },
       "pulse": { "type": "easeInOut", "ms": 600, "repeat": true }
+    },
+    "screens": {
+      "fade":   { "type": "easeInOut", "ms": 700 },
+      "cut":    { "type": "spring", "ms": 450, "bounce": 0.25 },
+      "target": { "type": "easeOut", "ms": 400 }
     }
   },
   "waits": {

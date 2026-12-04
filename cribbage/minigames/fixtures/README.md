@@ -35,7 +35,7 @@ Rung 6 before 7: scripted replay checks the rules without the dice, so a dice bu
 
 ## What the records don't reach yet
 
-`seed12.jsonl` is a second 3-hand bot game, kept for the opening bonus (r26): its second hand counts 24, ×1.31 from a made card, for 31 steps and 5 power jokers (r27). Re-record it with `--seed 12` as above.
+`seed12.jsonl` is a second 3-hand bot game, first kept for the opening bonus (r26). rules.json has no opening bonus from r29, so it is now a second plain game; the bonus is checked by a Swift test until a port restarts (new fixtures are paused, 2026-12-03). The golden records are plain games, not runs. Re-record it with `--seed 12` as above.
 
 `seed55.jsonl` is a third, kept for the key joker (r28): a key for the game in hand 1, carried into hands 2 and 3 (`keyCards` in `turnStart`), and a timed key used from the board in hand 2. Re-record it with `--seed 55`.
 

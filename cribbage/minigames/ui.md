@@ -1,6 +1,6 @@
 # Crib RPG: UI Spec
 
-Status: draft 6, 2026-11-22, spec 20, from the beta app at 0.24.0, rules r28
+Status: draft 7, 2026-12-03, spec 21, from the beta app at 0.25.0, rules r29 (revision 2's first prototype: the title, the game choice, the cut and the run's result)
 
 ## Summary
 
@@ -8,7 +8,7 @@ This spec describes how the Crib RPG beta app (Noddy Yookerspiel, `apps/apple`) 
 
 The engine is specced in [engine.md](engine.md). This spec starts where that one stops: the app sends the engine actions and gets back events, and everything here is how those events reach the player. Player-facing names come from [rules.md](rules.md). The HTML match turn mock is frozen at r16; from r17 on, the beta app is the only source of truth for UI behaviour, and this spec records it.
 
-The app has five scenes, all inside one phone-shaped window: the deal, the match turn, the turn summary and, in a maze game, the bots' turns and the maze. The match turn carries most of the game feel, mainly in tracing a set and in the score breakdown that follows each score. There is no sound and no haptics yet, and no joker reveal.
+The app's scenes all sit inside one phone-shaped window: the title, the game choice, the cut, the deal, the match turn, and the result (a run's) or the turn summary (the old grid game's); the shelved maze game adds the bots' turns and the maze. The match turn carries most of the game feel, mainly in tracing a set and in the score breakdown that follows each score. There is no sound and no haptics yet, and no joker reveal.
 
 Where the app's behaviour seems unintended, or disagrees with rules.md or engine.md, it is described as built and listed under Gaps. Nothing here changes the code.
 
@@ -39,35 +39,115 @@ Where the app's behaviour seems unintended, or disagrees with rules.md or engine
 The window is a phone. Every scene draws inside it; there are no other windows in play, apart from the settings panel, which opens beside the footer.
 
 ```
-App flow (one game is 3 turns, config game.turns)
+App flow (revision 2's first prototype, 0.25.0)
 
-  Launch ........................ a new game, random seed
-    Deal (if the Deal setting is on) .... sort your hand, pick 2 for the crib
-    Match turn .................. count the hand and crib, then trace sets until the turn ends
-    Turn summary ................ the turn's numbers, the deck
-      [Next turn] ............... back to Deal, for the next turn
-      after the last turn:
-        [Same seed] ............. the same game again
-        [New game] .............. a new random seed
+  Launch ........................ the title
+  Title ......................... Noddy Yookerspiel, tap to start
+    (fades to)
+  Game choice ................... Timed (default, highlighted), Endless, Challenges (greyed)
+  The run, every hand:
+    Cut ......................... both cut, low card has the crib; the hand's target
+    Deal ........................ sort your hand, pick 2 for the crib
+    Match turn .................. the show, then the grid, with the target bar
+    Result ...................... target made: surplus, clearing bonus, prize
+                                  missed: the run ends here
+      [Next hand] ............... back to Cut
+  Run over ...................... the score; [Back to the game choice]
 ```
 
 | From | Event | To |
 |---|---|---|
-| Launch, New game, Same seed | Game starts; first hand starts | Deal, or Match turn if the Deal setting is off or the hand is fixed |
+| Launch | The app starts | Title (no game is dealt yet) |
+| Title | A tap anywhere | Game choice, fading in |
+| Game choice | Tap Timed or Endless | Cut, for hand 1 of a new run with a random seed |
+| Cut | Deal | Deal |
 | Deal | Player throws 2 (after a 1,450 ms throw and cut sequence) | Match turn |
-| Match turn | Engine ends the turn (`turn_end`) | Turn summary |
-| Turn summary | Next turn (more turns left) | Deal, or Match turn |
-| Turn summary | Same seed, or New game (game over) | Deal, or Match turn, of a new game |
-| Any scene | Menu: New Turn, Same Seed Again, or the seed field in settings | Deal, or Match turn, of a new game |
+| Match turn | Engine ends the turn (`turnEnd`) | Result |
+| Result | Next hand (target made, more hands) | Cut |
+| Result | Back to the game choice (the run is over) | Game choice |
+| Any scene | Menu: New Turn, Same Seed Again, or the seed field in settings | Cut, of a new run in the same mode |
+| Settings | Back to the game choice | Game choice |
 
-Each scene draws over the one before it: the deal and the summary are full-screen covers over the match turn. Switching scenes is immediate; there is no transition between them.
+The title and the game choice fade (`fx.json` › motions.screens.fade, 700 ms ease in and out), and so does the cut when Deal is tapped. The deal and the result are full-screen covers over the match turn and switch at once.
 
-The game is 1 player against 1 bot. Two kinds of game, set in Settings › Game (from spec 18):
+A run is solo: 1 player, with a bot that only cuts, deals and throws to the crib. The old game of 3 grid turns (no title, no cut, no target, the turn summary) is still what the beta's snapshot tools and demo play, and the shelved maze game is no longer reachable from the screen (from 0.25.0; Settings no longer has its toggle).
 
-- **A maze game**: off by default from Mac 0.24.2, since the maze is shelved (`shelved/maze.md`). The game around the maze in [maze.md](maze.md). Every hand is a deal, the bot's grid turn as results (Scene: Bots' turns), your grid turn, the summary and the maze, until a token reaches the goal or the hand cap (`maze.json` › game) ends it. The bot plays its grid turns off screen, at the medium level. Scene: Maze has the flow.
-- **A grid game** (the default from Mac 0.24.2): 3 grid turns and no maze, as before spec 18. The bot only deals and throws to the crib (see Gaps).
+Source: `CribMazeApp.swift`, `MatchTurnView.swift` (PhoneView, SummaryView, DealView), `RunViews.swift` (TitleView, ChooseView, CutView, RunResultView), `GameSession.swift` (toChoose, startRun, newGame, startTurn, nextTurn).
 
-Source: `CribMazeApp.swift`, `MatchTurnView.swift` (PhoneView, SummaryView, DealView), `MazeView.swift`, `GameSession.swift` (newGame, startTurn, nextTurn).
+## Scene: Title
+
+The phone's felt with the game's name centred a little above the middle, "Noddy" over "Yookerspiel", 46 pt bold `gold` with a gold glow. Under it "a cribbage grid run", 16 pt medium at 70%. Near the bottom, "Tap to start", 17 pt semibold `cyan` with a glow. A tap anywhere fades to the game choice. Noddy Yookerspiel is the working name (revision-2.md › Open questions).
+
+## Scene: Game choice
+
+```
+Choose a game
+
+  CHOOSE A GAME
+  Noddy Yookerspiel                                   28 pt gold
+  Timed ................................... [DEFAULT]  gold border, glow
+    8 hands, 3 minutes on the grid each. Beat every hand's target.
+  Endless
+    No clock: the stock is the limit. Targets keep rising until you miss one.
+  Challenges                                           at 40%
+    Coming later.
+```
+
+- Each choice is a `panel` card (corner 14, 16 pt padding): the name 22 pt bold, the line 14 pt at 80%. Timed, the default, has a 2 pt `gold` border, a soft gold glow and a "DEFAULT" capsule; the others a 1 pt `rim` border.
+- A tap on Timed or Endless starts a run in that mode with a random seed. Challenges is greyed and does nothing.
+
+## Scene: Cut
+
+Each hand of a run opens with the cut and the target (engine.md › The run), as a cover like the result's (`bg` at 95%, 24 pt sides, 56 pt top).
+
+```
+Cut
+
+  HAND 2 OF 8          (HAND 2 in endless)
+  Cut for the crib                         cyan, glowing
+     YOU        BOT
+    [ 4♦ ]     [ J♠ ]                       76 pt cards; the low one ringed gold, CRIB under it
+  You cut low: the crib is yours this hand.
+  Tied once, so you cut again.             (only after a tie)
+  TARGET
+  245 steps                                44 pt gold
+  Your show and the grid, together. Miss it and the run ends. (With the crib, it's higher.)
+
+  [ Deal ]
+```
+
+- The two cards come in with `fx.json` › motions.screens.cut (a 450 ms spring, bounce 0.25), scaling from 60% and fading in.
+- Deal fades the cover out and the deal plays (Scene: Deal). Nothing else takes input.
+- The line reads "The bot cut low: the crib is the bot's this hand." when the bot has it. "With the crib, it's higher." shows on crib hands only.
+
+## Scene: Result
+
+A run's result replaces the turn summary: a cover like it, shown when the hand's turn ends.
+
+```
+Result
+
+  HAND 3 OF 8
+  Target made                     cyan (missed: "Target missed", in the left-over red)
+  262 steps                       48 pt gold
+    Target ...................... 245
+    Surplus ..................... +17      (missed: "Short by 12")
+    The show .................... 14
+    Sets scored ................. 11
+    Best set .................... 31
+    Clearing bonus .............. +20      (only if cleared)
+  Rare prize: a bomb, for your power jokers      (made only)
+  Run so far: 742 steps
+  THE DECK ...
+
+  [ Next hand ]
+```
+
+When the run is over (a missed target, or hand 8 of a timed run made), the deck panel and "Run so far" give way to a RUN OVER block: "Every target made" or "The run ends here" (20 pt bold), then "Score: 2,140 steps", plus "· 6 hands reached" in endless (17 pt semibold `gold`). The one button is "Back to the game choice". There is no shop yet.
+
+### The target bar
+
+In a run, the header's progress track becomes the target bar: 10 pt tall, filling `gold` toward the hand's target as steps land (`fx.json` › motions.screens.target, 400 ms ease out), with a capsule above its right end reading "TARGET 245". Once the steps reach the target the fill and capsule turn `cyan`, the glow grows, and the capsule reads "TARGET MADE +17". Under the steps number, "steps scored" becomes "of 245 to beat · hand 3 of 8" ("· hand 3" in endless).
 
 ## Layout
 
@@ -113,8 +193,8 @@ Match turn (402 pt wide; 16 pt side padding; 10 pt between rows)
 
   14 pt top padding
   42 ...................................... [stock: card back 46 pt, count badge]
-  steps scored
-  ==== progress track, 6 pt tall ====================================
+  steps scored          (a run: "of 245 to beat · hand 3 of 8")
+  ==== progress track, 6 pt tall (a run: the target bar, 10 pt) =====
 
   9 pt
   Board, 352 x 480, centred
@@ -135,7 +215,7 @@ Match turn (402 pt wide; 16 pt side padding; 10 pt between rows)
 |---|---|
 | Steps number | 44 pt bold. Below it "steps scored", 13 pt medium at 75% opacity |
 | Stock | A card back 46 pt wide. Its count sits on a gold badge (13 pt bold, at least 24 × 22) at its bottom right, pushed out 8 pt right and 6 pt down. With no cards left to draw, a dashed outline of the same size |
-| Progress track | 6 pt tall, full width, rounded. Background `text` at 15%; fill `gold` with a soft gold glow, as a share of 121 steps |
+| Progress track | 6 pt tall, full width, rounded. Background `text` at 15%; fill `gold` with a soft gold glow, as a share of 121 steps. In a run it's the target bar (Scene: Result › The target bar) |
 | Board | 9 pt below the track, centred |
 | Help line | 20 pt tall, 14 pt text, shrinks to 75% before truncating. Pulled up and down 4 pt so the power jokers sit close under the board |
 | Power jokers panel | Padding 8 pt sides, 20 pt top, 14 pt bottom. Rounded 12 pt, `panel` fill, `joker.special` border at 50%, 1 pt. Slots spread evenly: one per known kind (config `specials.known`), at least 4. Each tray card is 72 pt wide with 4 slots, 60 pt with more (0.22.0) |
@@ -228,7 +308,7 @@ Source: `Theme.swift`, `CardView.swift`, `BoardView.swift` (CellView, CellLook).
 
 ## Scene: Match turn
 
-The match turn is phases 5b to 5e of a game: the show, the grid intro, the grid and the turn end. Every phase, in order, with what v1 includes: [concept.md › Phases](concept.md#phases).
+The match turn is phases 5 to 7 of a run: the show, the grid and the turn end (the grid intro is gone from 0.25.0; a first-run tutorial may replace it later). Every phase, in order, with what v1 includes: [concept.md › Phases](concept.md#phases).
 
 ### States
 
@@ -239,7 +319,6 @@ Match turn states
 
   Starting ........ the session shows the engine's turn_start
     Opening ....... busy: the hand, then the crib, counted over the empty board
-    Grid intro .... the game's first turn: the intro card waits for Start
   Tracing ......... the default; trace sets, tap jokers
     Selecting ..... cards picked, not yet submitted
   Armed ........... a swapper, bomb or burn waits for its target
@@ -255,8 +334,7 @@ Match turn states
 | From | Trigger | To |
 |---|---|---|
 | Starting | Turn shown | Opening (with `opening` events and animation on), else Tracing |
-| Opening | The last count's steps and bonus jokers land | Grid intro on the game's first turn; else Tracing, once the grid has dealt in |
-| Grid intro | Tap Start | Tracing, once the grid has dealt in (or Stuck, if the first board has no sets) |
+| Opening | The last count's steps (and any bonus jokers) land | Tracing, once the grid has dealt in (or Stuck, if the first board has no sets) |
 | Opening | Tap anywhere | Holding (skips to the count's end), as in a breakdown |
 | Tracing | Tap or drag onto a card | Selecting |
 | Selecting | Release a drag with 2 or more cards, or tap the last card again | Playing out (if it scores, is rejected, or costs steps), or Warned |
@@ -291,22 +369,9 @@ With `opening` events (engine.md › The opening count), the session is busy and
 2. With the Breakdown setting on, the count plays as a score breakdown (Score breakdown › Cue sheet) with the same layout, pace, skip and hold: the 4 cards and the starter rise from their places into the row, the starter apart on the right. The banner's tag is "YOUR HAND" or "YOUR CRIB", its headline is the count's headline (or "Nothing to count"), and its suit chip reads "with the starter". The tally lists each combo, then, if a made card is counted, a "Joker card" line for each and a "Total multi" line; there is no starter line, no edge power, no left over and no power up. The total line is "Hand · Pair" (or "Crib · …") and the points. After the hold, the total flies to the step counter (when above 0) and the cards fly home.
 3. With the Breakdown setting off, a toast "Hand: 6 steps" (or "Crib: …") and a pop wait (340 ms).
 4. The step counter, which showed the steps before this count, rises by its points, with the steps bump.
-5. If the count won power jokers (`bonus`, r26), a toast "Hand bonus: +2 power jokers (bomb, reach)" (or "Crib bonus: …"), then each joker lands in its tray slot in the order drawn: the slot's count rises by 1 with the steps bump, then a settle wait. A pop wait follows the last. Until then the tray shows its count from before the opening.
+5. If the count won power jokers (`bonus`, r26; rules.json has no opening bonus from r29, so a run's counts win none), a toast "Hand bonus: +2 power jokers (bomb, reach)" (or "Crib bonus: …"), then each joker lands in its tray slot in the order drawn: the slot's count rises by 1 with the steps bump, then a settle wait. A pop wait follows the last. Until then the tray shows its count from before the opening.
 
-Then, on the game's first turn only, the grid intro (0.20.0; first turn only from 0.20.1): any toast is hidden and a card fades in over the empty board, styled like the left-over warning (paper card, 20 pt from the phone's sides, the board dimmed 25% behind it). It reads:
-
-```
-  Score the grid
-  Your hand and crib counted 13 steps.        ("Your hand counted …" for the non-dealer)
-  Collect more steps for your step counter by matching crib hands on the grid.
-  Drag across touching cards that make fifteens, pairs, runs or flushes.
-  A set can use one card from your hand or crib, and the starter joins every set.
-  [ Start · 3:00 on the clock ]
-```
-
-The rule line follows config: `maxEdgeCards` (one card, or "up to N cards from your hand and crib", or left out with no limit) and `starterJoins`. The button names the timer as m:ss, or just "Start" with no timer. Only Start dismisses it; the session stays busy and the timer doesn't run until then. The demo and films don't show it.
-
-After Start (or straight after the count, on later turns), the grid fills in one of five patterns (The grid fills, below), followed by a settle wait. The session stops being busy and the turn timer starts. The feed gets a line per count: "Hand: 6 steps  4♥ 2♦ A♦ 4♦ K♥  fifteen + fifteen + pair", and a prize line for a bonus: "Hand bonus: +2 power jokers (bomb, reach)".
+After the count, the grid fills in one of five patterns (The grid fills, below), followed by a settle wait. The session stops being busy and the turn timer starts. The feed gets a line per count: "Hand: 6 steps  4♥ 2♦ A♦ 4♦ K♥  fifteen + fifteen + pair", and a prize line for a bonus: "Hand bonus: +2 power jokers (bomb, reach)".
 
 Starting a new turn or game while the opening plays stops it. With animation off (snapshots), the turn shows at once, grid and all, with the counts' steps and bonus jokers included, and the bonus toast (both counts' lines, joined with " · ").
 
@@ -697,7 +762,7 @@ Source: `MatchTurnView.swift` (DealView), `GameSession.swift` (togglePick, moveH
 
 ## Scene: Turn summary
 
-When the turn ends, a cover fills the phone (`bg` at 95%, 24 pt side padding, 56 pt top).
+The old grid game's end of turn; a run shows its result instead (Scene: Result). When the turn ends, a cover fills the phone (`bg` at 95%, 24 pt side padding, 56 pt top).
 
 ```
 Turn summary
@@ -709,7 +774,7 @@ Turn summary
     Best set ......................... 14
     Steps from edge power ............ +6
     Cards left over .................. −4
-    Clear-board bonus ................ +10     (only if cleared)
+    Clear-board bonus ................ +20     (only if cleared)
     Swaps, bombs, burns .............. 2, 1, 0
     Game so far ...................... 61 steps (from turn 2)
   Rare prize: a bomb, for your power jokers
@@ -882,7 +947,7 @@ A tap on the header or footer opens the settings in a panel anchored above the f
 
 | Tab | Contents |
 |---|---|
-| Game | Toggles: you deal the first turn; the timer (with its seconds from config); the deal; hints; maze game (next new game), with Bots: 1, or 2 for the 3-player deal (next new game), and the bots' maze style from `bots.json` › maze. Hand: Random or Strong (4♥ 5♣ 6♦ J♠, starter 5♠). A seed field (shows this turn's seed; type one and press Return, or blank for random) and "New game". The last score's lines, edge power, left over and steps. "This turn": the newest 8 feed lines, or "Drag across 2 to N touching cards." |
+| Game | Titled "Timed run: hand 3 of 8" (or "Endless run: hand 3"). Hints toggle. Hand: Random or Strong (4♥ 5♣ 6♦ J♠, starter 5♠). A seed field (shows this run's seed; type one and press Return, or blank for random), "New game" and "Restart game" (a new run in the same mode), and "Back to the game choice". The last score's lines, edge power, left over and steps. "This turn": the newest 8 feed lines, or "Drag across 2 to N touching cards." From 0.25.0 the toggles for who deals first, the timer, the deal and the maze game (with its bots and style) are gone: a run sets the crib by the cut, the clock by its mode, always deals, and never plays the maze |
 | Advanced | Card budget: Whole stock, 12, 16, 24 (next turn). Shared deck (next game), with an explanation. In the beta, "Show the game record" (reveals the record file). A short how to play |
 | Animation | "Play each score's breakdown (tap to skip)". Speed: Slow (1.2 s), Medium (0.9 s), Quick (0.6 s), Practised (0.4 s). In the beta, Diagnostics: slow motion (5× slower), frames per second, hitches during moves, the worst frame, and a reset |
 
@@ -894,7 +959,7 @@ Source: `MatchTurnView.swift` (SidePanel), `GameSession.swift` (TurnSettings).
 
 | Key | Menu item | Does |
 |---|---|---|
-| Command-N | New Turn | Starts a new game: the seed typed in settings, or a random one (1 to 999,999) |
+| Command-N | New Turn | Starts a new game (a new run in the last mode picked; the old grid game before one is picked): the seed typed in settings, or a random one (1 to 999,999) |
 | Command-R | Same Seed Again | Starts a new game from the current seed |
 
 Both work in any scene, at any time, including during a breakdown (see Gaps). There are no keys for play: no cancel, no submit, no joker keys. A port on Linux or Windows SHOULD use Control in place of Command.
@@ -936,7 +1001,7 @@ These exist only in the beta (Noddy Yookerspiel). The release app (Crib RPG) has
 
 - Records: every game is written as a GameRecord file under the app's data folder, `Records/<YYYY-MM-DD>/<time>-crib-maze.jsonl` (ARCHITECTURE.md › GameRecord). Writing starts at the player's first choice, so a game opened and left leaves no file. The deal's hint is kept as a `deal_hint` note.
 - Diagnostics: slow motion and the frame meter (see Settings panel). A hitch is a frame that took over 1.5 times the display's frame time while something was moving.
-- Command-line modes: `--snapshot <png>` renders the play screen (or the deal, or a breakdown's last frame) to an image and quits, with options to pick a seed, a turn, traces, a selection, an armed joker and more. `--demo [--slow]` has the medium bot play turn after turn with full animation and no waiting for taps, for profiling. `--saira` uses Saira Semi Condensed, as Crib RPG does (Type); it works with the other modes. Snapshots also take `--info <topic>`, `--pop <cells> [--bomb]`, `--stage N` (a breakdown stopped at its Nth wait), `--opening hand|crib` (the opening count over the empty board, at its hold or its `--stage`), `--intro` (the grid intro card over the empty board), `--strong` (the strong preset hand, 4♥ 5♣ 6♦ J♠ with the 5♠, whose 17 wins an opening bonus), `--settings` and `--toast` (toasts are hidden otherwise). `--two-bots` makes a maze game with 2 bots and the 3-player deal; with `--deal` it shoots the deal screen. `--maze` plays a maze game (`--bots` shoots the bots' turns before your first grid turn): `--hand H` and `--acts K` play on with bots in both seats, `--until duel|hazard|card|end` stops at that cue, `--summary` shoots the hand's summary, `--select I --mode close|flip|bomb|burn` a picked play or armed joker, `--tip CELL` a tip card, and `--frames N --every MS` shoots N frames of the game playing on in real time. `apps/apple/scripts/reference.sh` uses them to shoot the reference set in `docs/images/reference/`, which other builds match. `--film <file.mp4> --cue deal|opening|fill|trace|breakdown|bomb` (with `--fill <pattern>` for the fill cue) films a cue at 5x slow motion from an offscreen window (only the opening cue plays the opening count; the others start from the dealt board); `reference.sh --motion` films all five into `docs/images/reference/motion/`.
+- Command-line modes: `--snapshot <png>` renders the play screen (or the deal, or a breakdown's last frame) to an image and quits, with options to pick a seed, a turn, traces, a selection, an armed joker and more. `--demo [--slow]` has the medium bot play turn after turn with full animation and no waiting for taps, for profiling. `--saira` uses Saira Semi Condensed, as Crib RPG does (Type); it works with the other modes. Snapshots also take `--info <topic>`, `--pop <cells> [--bomb]`, `--stage N` (a breakdown stopped at its Nth wait), `--opening hand|crib` (the opening count over the empty board, at its hold or its `--stage`), `--strong` (the strong preset hand, 4♥ 5♣ 6♦ J♠ with the 5♠, whose 17 wins an opening bonus), `--settings` and `--toast` (toasts are hidden otherwise). `--two-bots` makes a maze game with 2 bots and the 3-player deal; with `--deal` it shoots the deal screen. `--maze` plays a maze game (`--bots` shoots the bots' turns before your first grid turn): `--hand H` and `--acts K` play on with bots in both seats, `--until duel|hazard|card|end` stops at that cue, `--summary` shoots the hand's summary, `--select I --mode close|flip|bomb|burn` a picked play or armed joker, `--tip CELL` a tip card, and `--frames N --every MS` shoots N frames of the game playing on in real time. `apps/apple/scripts/reference.sh` uses them to shoot the reference set in `docs/images/reference/`, which other builds match. `--film <file.mp4> --cue deal|opening|fill|trace|breakdown|bomb` (with `--fill <pattern>` for the fill cue) films a cue at 5x slow motion from an offscreen window (only the opening cue plays the opening count; the others start from the dealt board); `reference.sh --motion` films all five into `docs/images/reference/motion/`.
 
 Source: `Beta/Recording.swift`, `Beta/Snapshot.swift`, `Motion.swift`.
 
@@ -946,7 +1011,7 @@ Every cue's motion and wait is in `cribbage/minigames/config/fx.json` (from spec
 
 The file has two parts:
 
-- `motions`: how a thing moves, by scene (`board`, `hint`, `deal`, `breakdown`, `clock`). Each is a spring or a curve, with a duration in ms.
+- `motions`: how a thing moves, by scene (`board`, `hint`, `deal`, `breakdown`, `clock`, `screens`). Each is a spring or a curve, with a duration in ms.
 - `waits`: how long a cue holds before the next, in ms, plus a few sizes and thresholds that go with them (the float's rise, the clock's urgency levels).
 
 ### Springs
@@ -993,6 +1058,7 @@ Slow motion multiplies every motion and wait, except the clock's (`motions.clock
 | `motions.deal.card`, `throw`, `starter` | Each dealt card; the bot's throw to the crib; the starter turning up |
 | `motions.breakdown.*` | The board fading back (`fade`), the set's cells emptying (`setLeave`), each card's flight to the row and home (`rowFly`), the banner, the tally fading (`tally`) and each line (`tallyLine`), cards lighting (`light`) and unlighting (`unlight`), the power-up chips (`powerUp`) and the total's flight to the steps (`totalFly`) |
 | `motions.clock.look`, `wedge`, `pulse` | The clock's colour changes; the wedge growing between ticks; a stuck board's pulse |
+| `motions.screens.fade`, `cut`, `target` | The title, game choice and cut fading (0.25.0); the cut's two cards coming in; the target bar filling |
 | `waits.breakdown.*` | The speed choices; the waits in the cue sheet (orders 1, 2, 3, 13 and 15); `comboLitPercent`, the part of a combo's step its cards stay lit; `rowStagger`, the gap between cards flying to the row |
 | `waits.board.pop`, `bombPop`, `settle` | A score's pop with the breakdown off; a bomb or burn's pop; the busy time after a board change |
 | `waits.float` | A float's life, its three keyframe lengths, its scales and rises (pt) |

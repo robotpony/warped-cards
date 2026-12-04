@@ -6,6 +6,7 @@
 //   cribmaze-sim replay <file or folder>... [--scripted] [--counts]             (Record.swift)
 //   cribmaze-sim maze --seed 1 [--to 20]                                         (Maze.swift)
 //   cribmaze-sim maze-game --games 300 [--styles balanced,racer] [--hands 15]    (MazeGame.swift)
+//   cribmaze-sim grid-run --runs 1000 [--mode timed|endless] [--no-targets]       (Run.swift)
 //
 // Turn i plays from seed + i, bot seat 0, starting tray from config, warned set
 // (bots count as already warned). Config defaults to ../../cribbage/minigames/config.
@@ -33,6 +34,7 @@ func usage(_ why: String? = nil) -> Never {
     print("       cribmaze-sim replay <file or folder>... [--scripted] [--counts]")
     print("       cribmaze-sim maze [--seed <n>] [--to <n>]")
     print("       cribmaze-sim maze-game --games <n> [--seed <n>] [--styles <style,style[,style]>] [--hands <n>] [--config <folder>]")
+    print("       cribmaze-sim grid-run --runs <n> [--mode timed|endless] [--seed <n>] [--level <id>] [--hands <n>] [--start <n>] [--rise <n>] [--uplift <n>] [--no-targets] [--config <folder>]")
     exit(why == nil ? 0 : 2)
 }
 
@@ -75,6 +77,7 @@ struct Tally {
 }
 
 if CommandLine.arguments.dropFirst().first == "discard" { runDiscard(Array(CommandLine.arguments.dropFirst(2))); exit(0) }
+if CommandLine.arguments.dropFirst().first == "grid-run" { runRuns(Array(CommandLine.arguments.dropFirst(2))); exit(0) }
 if CommandLine.arguments.dropFirst().first == "maze-game" { runMazeGame(Array(CommandLine.arguments.dropFirst(2))); exit(0) }
 if CommandLine.arguments.dropFirst().first == "maze" { runMaze(Array(CommandLine.arguments.dropFirst(2))); exit(0) }
 if CommandLine.arguments.dropFirst().first == "game" { runGame(Array(CommandLine.arguments.dropFirst(2))); exit(0) }

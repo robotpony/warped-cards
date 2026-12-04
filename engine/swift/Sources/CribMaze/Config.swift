@@ -94,6 +94,19 @@ public struct RulesConfig: Codable, Sendable, Equatable {
     /// hands until a token reaches the goal, at most `maxHands` (missing means 15).
     public struct Game: Codable, Sendable, Equatable { public var turns: Int; public var maxHands: Int? }
     public var game: Game?
+    /// Revision 2's run (r29, engine.md › The run): a solo run of hands against rising targets.
+    /// A hand's target is `start` + `rise` × (hand − 1) for the run's mode, plus `cribUplift` on a
+    /// hand where the player has the crib. A timed run is `hands` hands; an endless one has no
+    /// limit. Missing means no runs.
+    public struct Run: Codable, Sendable, Equatable {
+        public struct Curve: Codable, Sendable, Equatable { public var start: Int, rise: Int }
+        public var hands: Int
+        public var cribUplift: Int
+        public var timed: Curve
+        public var endless: Curve
+        public func curve(_ mode: String) -> Curve { mode == "endless" ? endless : timed }
+    }
+    public var run: Run?
 }
 
 public struct JokersConfig: Codable, Sendable, Equatable {
@@ -245,6 +258,13 @@ public struct Config: Codable, Sendable, Equatable {
         }
         if let g = rules.game, g.turns < 1 { try fail("game.turns must be 1 or more") }
         if let h = rules.game?.maxHands, h < 1 { try fail("game.maxHands must be 1 or more") }
+        if let r = rules.run {
+            if r.hands < 1 { try fail("run.hands must be 1 or more") }
+            if r.cribUplift < 0 { try fail("run.cribUplift must be 0 or more") }
+            for (name, c) in [("timed", r.timed), ("endless", r.endless)] where c.start < 0 || c.rise < 0 {
+                try fail("run.\(name): start and rise must be 0 or more")
+            }
+        }
         if let r = bots.reachActions, r < 1 { try fail("bots.reachActions must be 1 or more") }
         // A turn needs 25 cards: 2 hands of 4, a crib of 4, the starter and a 16-card grid.
         if let d = rules.deck, let min = d.minSize, min < 25 { try fail("deck.minSize must be 25 or more") }

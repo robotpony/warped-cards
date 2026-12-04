@@ -1,6 +1,6 @@
 # Crib RPG: Engine Spec
 
-Status: draft 13, 2026-11-22, spec 20 (event names and Records match the Swift build's records, for porting: see [PORTING.md](../../PORTING.md)). Covers the match turn and the game at match rules r28, and a full game of classic cribbage as the baseline (specced, not built yet). A Crib RPG round's deal, cut and pegging reuse the classic sections; the maze walk and the shop get their own sections as their designs settle. Phase 4 of [PLAN.md](../../PLAN.md).
+Status: draft 14, 2026-12-03, spec 21 (event names and Records match the Swift build's records, for porting: see [PORTING.md](../../PORTING.md)). Covers the match turn, the game and revision 2's run at match rules r29, and a full game of classic cribbage as the baseline (specced, not built yet). A Crib RPG round's deal, cut and pegging reuse the classic sections; the maze walk and the shop get their own sections as their designs settle. Phase 4 of [PLAN.md](../../PLAN.md).
 
 ## Summary
 
@@ -141,6 +141,17 @@ A game is `game.turns` match turns (3 for now). The deck lasts the game: deck bu
 
 Each finished turn keeps a result: turn, dealer, steps, best, prize tier and special, the cards made and burned, and the deck size after.
 
+### The run (r29)
+
+Revision 2's game ([revision-2.md](revision-2.md)): a solo run of hands against rising targets. A run is a game (above) with a mode, `timed` or `endless`, set in the game's config (`run`, Records › Lines) and needing `run` in rules.json. It never has the maze. Everything in The game holds, with these changes:
+
+- **Length.** A timed run is `run.hands` hands (8 for now). An endless run has no limit; `gameStart`'s hands is 0.
+- **The cut** (rules.md › The run). Each hand, after the dice start again from the hand's seed and before anything else is drawn, the player and the bot cut for the crib from the game's deck in ID order (stream `cut`): the player's card is the one at a draw below the deck's size (purpose `player`); it comes out, and the bot's is the one at a draw below the rest's size, the rest keeping their order (purpose `bot`). The lower rank has the crib, ace low; made cards cut by their rank. On a tie, both cut again from the whole deck, and the ties are counted. The player is the dealer for the hand (the deal, the opening count and the turn's crib) when their card is lower. The cut draws only on `cut`, so the deal's `round` shuffle is the same as it would be without it.
+- **The target.** Set after the cut: the mode's `start` + `rise` × (hand − 1), plus `run.cribUplift` when the player has the crib (integers; the endless curve keeps rising past `run.hands`).
+- **No clock in endless.** An endless run's turns have a timer of 0 whatever the hand's options say.
+- **The result.** When a hand's turn ends, its result carries the target. The hand is made when its steps (the opening count, the sets, the clearing bonus, everything the turn scored) reach the target; surplus is steps − target. A missed target ends the run at once, after that hand. A timed run that makes hand `run.hands` ends cleared.
+- **What carries.** The deck and power jokers carry from hand to hand as in The game, and the best set's prize joins the tray whether the target was made or not. The opening bonus is gone from rules.json in r29 (the engine still plays one when a config has it).
+
 ### The game around the maze
 
 With the maze (the game's `mazeGame` setting, Records › Lines; [maze.md](maze.md) › The game around the maze), the game replaces `game.turns` with hands until a token reaches the goal, at most `game.maxHands`. It takes 1 to 3 players: seat 0 is the player, the rest are bots. Off, the game is as above.
@@ -162,14 +173,14 @@ A whole game also runs one action at a time, so it can be recorded and replayed 
 
 | Game action | Fields | Allowed when |
 |---|---|---|
-| `startHand` | options: deal (true or false), fixedHand (4 cards in notation) and fixedStarter, cardBudget and timerSeconds (for this hand, in place of rules.json's), warned; all but deal and warned may be left out | Before the first hand, or after a hand that didn't end the game |
+| `startHand` | options: deal (true or false), fixedHand (4 cards in notation) and fixedStarter, cardBudget and timerSeconds (for this hand, in place of rules.json's), warned; all but deal and warned may be left out | Before the first hand, or after a hand that didn't end the game (in a run, a hand that made its target, before the last) |
 | `discard` | thrown: the player's 2 cards (1 with 3 players), as `{id, card}`; kept (r24, or none): the other 4, in the order they lie along the hand row | During the deal; the thrown cards from the player's 6 (or 5), each once; kept, when given, is exactly the other 4, each once |
 | a match turn action | as in Actions below | During the hand's match turn |
 
 1. The game starts with the game's seed and emits `gameStart` (hands, shared, firstDealer, deckSize).
-2. `startHand` starts every dice stream again from the hand's seed (The game › Seeds) and emits `handStart` (hand, seed, dealer, deckSize, options). With the deal on and no fixed cards, it deals (The deal, drawing from these dice) and emits `deal` (player, bot, starter; with 3 players also bot2 and crib). Otherwise the match turn starts at once, with the fixed cards or off the top of the deck.
+2. `startHand` starts every dice stream again from the hand's seed (The game › Seeds). In a run (The run) it then cuts for the crib. It emits `handStart` (hand, seed, dealer, deckSize, options), then in a run `cut` (player, bot: the two cut cards; recuts: ties cut again; crib: whether the player has it) and `target` (hand, steps, crib). With the deal on and no fixed cards, it deals (The deal, drawing from these dice) and emits `deal` (player, bot, starter; with 3 players also bot2 and crib). Otherwise the match turn starts at once, with the fixed cards or off the top of the deck.
 3. `discard` throws the player's 2 (or 1); each bot throws by its best classic keep. It emits `discard` (kept, in the hand row's order, thrown, botKept, botThrown; with 3 players also bot2Kept and bot2Thrown), then starts the match turn with the hand's options. A bot playing the player's seat (the simulator, the golden records) sends kept in card ID order.
-4. When the match turn ends, the hand ends: `handEnd` (the turn's result). After the last hand, `gameEnd` (hands, steps).
+4. When the match turn ends, the hand ends: `handEnd` (the turn's result). After the last hand, `gameEnd` (hands, steps). In a run, a missed target or the last hand of a timed run ends the game: `runEnd` (mode, hands, steps, cleared: whether every target was made) comes just before `gameEnd`.
 
 In a game around the maze, step 3 also plays each bot's grid turn (`botTurn`) before the player's turn starts, and step 4 makes the plays (`handPlays`), then starts the hand's maze phase (The maze › Turns): maze actions follow, and `handEnd` comes when every play is used, after `mazeHandEnd`. When a token reaches the goal, or after the last hand's maze, `mazeEnd` then `handEnd` and `gameEnd` close the game. At the hand's end each seat's power jokers, as the maze left them, carry into its next grid turn.
 
@@ -519,7 +530,7 @@ Run after setup and after every action that changed the board, in this order:
 
 ## Ending the turn
 
-1. If the reason is `board_cleared`, add the clear-board bonus (`clearBonus`: steps or none) and emit `boardCleared`.
+1. If the reason is `board_cleared`, add the clearing bonus (`clearBonus`: steps or none; 20 steps from r29, which revision-2.md calls playing every card on the board) and emit `boardCleared`.
 2. If a best score exists, award the prize: rare at `prize.rareAt` points or more, epic at `prize.epicAt` or more, common below. The prize is a special joker for the tray, picked by `prize.special` weights (stream `prize`, purpose `prize_special`). Emit `prizeWon`.
 3. Emit `turnEnd` with the reason (`board_cleared`, `timer`, `player`) and the turn's totals.
 
@@ -577,7 +588,7 @@ A combo in `score` is `{kind, points, cards}` plus `size` or `multiplier` where 
 
 Values (reasons, purposes, kinds, tiers) stay snake_case text; names and fields are camelCase. These names follow `stats.md` › Event log by meaning, not by case.
 
-The game around the match turn adds its own events (The game as steps): `gameStart` (hands, shared, firstDealer, deckSize), `handStart` (hand, seed as decimal text, dealer, deckSize, options), `deal` (player, bot: cards; starter: card; with 3 players, bot2: seat 2's cards and crib: the card dealt face down to the crib), `discard` (kept, thrown, botKept, botThrown; with 3 players, bot2Kept and bot2Thrown), both 3-player pairs left out with 2 players, `handEnd` (result: turn, dealer, steps, best or none, tier or none, prize or none, made, burned, deckSize) and `gameEnd` (hands, steps). A game around the maze adds `botTurn` (seat, steps, best or none, tier or none, prize or none, made, burned, tray: the bot's power jokers after its prize) and `handPlays` (seat, plays, kept). A match turn's events sit beside them in the same list, unwrapped.
+The game around the match turn adds its own events (The game as steps): `gameStart` (hands, shared, firstDealer, deckSize), `handStart` (hand, seed as decimal text, dealer, deckSize, options), `deal` (player, bot: cards; starter: card; with 3 players, bot2: seat 2's cards and crib: the card dealt face down to the crib), `discard` (kept, thrown, botKept, botThrown; with 3 players, bot2Kept and bot2Thrown), both 3-player pairs left out with 2 players, `handEnd` (result: turn, dealer, steps, best or none, tier or none, prize or none, made, burned, deckSize, target: in a run, or none) and `gameEnd` (hands, steps). A run (The run) adds `cut` (player, bot, recuts, crib), `target` (hand, steps, crib) and `runEnd` (mode, hands, steps, cleared). A game around the maze adds `botTurn` (seat, steps, best or none, tier or none, prize or none, made, burned, tray: the bot's power jokers after its prize) and `handPlays` (seat, plays, kept). A match turn's events sit beside them in the same list, unwrapped.
 
 ## Records
 
@@ -589,7 +600,7 @@ Every line has a `kind`. Kinds a reader doesn't know MUST be skipped, so newer w
 
 | Kind | Fields | Notes |
 |---|---|---|
-| `header` | format (1), game (`crib-maze`), rules (`match-r28`), specVersion (20), app, build, commit, platform, install, started, seed, config, players | First line, once. `specVersion` is the spec version the writer implements (`spec.json`), a whole number; records written before spec 2 leave it out. A replay whose engine names a different spec version or rules version says so, and still checks the steps. `app` to `install` describe the build and are left out when unknown. `seed` is decimal text, since JSON numbers lose precision past 2^53. `config` is the config files as the game ran them, each file's object under its name (`rules`, `jokers`, `bots`, `hints`, `maze`; the simulator's `timing` and the classic game's `classic` aren't part of a Crib RPG game), plus `firstDealer`. `players` is a list of `{seat, kind, level}`: kind `human` or `bot`, level for bots only. A game around the maze writes `mazeGame: true` beside `firstDealer`; other games leave it out |
+| `header` | format (1), game (`crib-maze`), rules (`match-r29`), specVersion (21), app, build, commit, platform, install, started, seed, config, players | First line, once. `specVersion` is the spec version the writer implements (`spec.json`), a whole number; records written before spec 2 leave it out. A replay whose engine names a different spec version or rules version says so, and still checks the steps. `app` to `install` describe the build and are left out when unknown. `seed` is decimal text, since JSON numbers lose precision past 2^53. `config` is the config files as the game ran them, each file's object under its name (`rules`, `jokers`, `bots`, `hints`, `maze`; the simulator's `timing` and the classic game's `classic` aren't part of a Crib RPG game), plus `firstDealer`. `players` is a list of `{seat, kind, level}`: kind `human` or `bot`, level for bots only. A game around the maze writes `mazeGame: true` beside `firstDealer`, and a run (The run) writes `run` (`timed` or `endless`); other games leave them out |
 | `step` | seq, hand, clockMs, player, action, rolls, events, at | One per action, plus the opening step (seq 1, no action, no player). `hand` is the hand after the step, left out before the first. `player` is left out for the session's own actions (`timeUp`, `reachOver`, including a timed key's) |
 | `note` | after, at, name, data | App behaviour outside the rules (the deal's hint, `deal_hint`). `after` is the seq it follows. Replays skip notes |
 | `end` | at, clockMs, result | When the game finishes. `result` is `{hands, steps}`, hands as in `handEnd` |
@@ -625,6 +636,7 @@ A game's dice can start every stream again from a new seed, as each hand does (T
 
 | Stream | Purposes, in the order they happen |
 |---|---|
+| `cut` | A run's cut for the crib, each hand before the deal: `player`, then `bot`, again per tie (r29) |
 | `round` | The deal before a turn: `shuffle` (the 52) |
 | `deal` | Match turn: `shuffle` (the 52), `joker_count`, `joker_kind` per joker, `shuffle` (the stock). Classic: `shuffle` and `cut_for_deal` per cut at the start, then `shuffle` and `cut` each hand |
 | `reveal` | Per extra card: `outcome:<kind>`, then `made_card` (and `made_multiplier`, r20) or `special_kind` if the outcome needs one |
@@ -642,7 +654,7 @@ A game's dice can start every stream again from a new seed, as each hand does (T
 ## Clock and timer
 
 - The session stamps every action with `clockMs`, the game time in milliseconds since the game started. Game time stops whenever the turn timer pauses (below), so it measures play, not presentation; it runs through the deal. The engine stores it on the step and never reads a clock.
-- The timer is the session's job: it counts player time, pauses while a score breakdown or a joker reveal plays, and sends `timeUp` when it reaches `timerSeconds`. A timer of 0 is off.
+- The timer is the session's job: it counts player time, pauses while a score breakdown or a joker reveal plays, and sends `timeUp` when it reaches `timerSeconds`. A timer of 0 is off, as it always is in an endless run (The run).
 - In the simulator, the session advances a modelled clock by each action's duration from `timing.json`, using the same pauses.
 
 ## Bots
@@ -801,23 +813,27 @@ All files live in [`cribbage/minigames/config/`](config/) and carry a `version`.
 ```json
 {
   "version": 1,
-  "rulesVersion": "match-r28",
+  "rulesVersion": "match-r29",
   "scoring": { "fifteen": 2, "pair": 2, "runPerCard": 1, "flushPerCard": 1, "nobs": 1 },
   "match": {
     "maxSet": 4, "flushMin": 4, "timerSeconds": 180, "cardBudget": 0,
     "leftOverCost": 2, "starterJoins": true, "handFlush": true,
     "opening": {
       "hand": { "flushMin": 5, "handFlush4": true },
-      "crib": { "flushMin": 5, "handFlush4": false },
-      "bonus": { "from": 6, "per": 5 }
+      "crib": { "flushMin": 5, "handFlush4": false }
     },
     "maxEdgeCards": 1,
     "maxPick": 6,
-    "clearBonus": { "kind": "steps", "amount": 10 },
+    "clearBonus": { "kind": "steps", "amount": 20 },
     "edgePower": { "start": 0, "step": 1, "percentPerLevel": 10, "combine": "add", "capPercent": 0 },
     "prize": { "rareAt": 28, "epicAt": 34, "special": [["swapper", 45], ["bomb", 30], ["reach", 25], ["burn", 20], ["key", 10]] }
   },
   "game": { "turns": 3, "maxHands": 15 },
+  "run": {
+    "hands": 8, "cribUplift": 25,
+    "timed": { "start": 125, "rise": 31 },
+    "endless": { "start": 125, "rise": 35 }
+  },
   "deck": { "shared": true, "minSize": 40 },
   "specials": {
     "known": ["swapper", "bomb", "reach", "burn", "key"],
@@ -829,7 +845,7 @@ All files live in [`cribbage/minigames/config/`](config/) and carry a `version`.
 }
 ```
 
-`starterJoins` (r16) makes the starter count with every set; missing means false, as in r15. `handFlush` (r18) adds hand flushes and the optional starter; missing means false, as in r17. `opening` (r24) counts the hand and crib before the grid plays, with classic show options (a hand flush needs its 4, a crib flush all 5); missing means no opening count, as in r23. `opening.bonus` (r26) gives a power joker for every `per` points a count scores past `from`; missing means none, as in r25, and when given `from` MUST be 0 or more and `per` 1 or more. `maxEdgeCards` (r24) is how many hand and crib cards one set may pick together; missing means no limit, and when given it MUST be 1 or more. `game.turns` (r23) is how many match turns a game has; missing means 1. `game.maxHands` is the most hands a game around the maze deals (The game around the maze); missing means 15, and when given it MUST be 1 or more. `deck.shared` picks one shared deck or one each; `deck.minSize` is the smallest a burn can leave the deck, and MUST be 25 or more. `maxPick` (r28) caps the pick limit, however many reaches and keys raise it; missing means no cap, and it MUST be given when `key` is a known special. `specials.key` (r28) is the key joker: the cards it adds, how often it lasts the game against a while (`lasts`, weights for `game` and `timed`, nothing else), and a timed key's seconds as for a reach. The key isn't in `start`, so a player gets one from a prize, an opening bonus or a reveal. A `cardBudget` of 0 means the whole stock. `timerSeconds` of 0 means no timer. Multipliers are whole percents (150 is ×1.5), so every language computes the same steps.
+`starterJoins` (r16) makes the starter count with every set; missing means false, as in r15. `handFlush` (r18) adds hand flushes and the optional starter; missing means false, as in r17. `opening` (r24) counts the hand and crib before the grid plays, with classic show options (a hand flush needs its 4, a crib flush all 5); missing means no opening count, as in r23. `opening.bonus` (r26) gives a power joker for every `per` points a count scores past `from`; missing means none, as in r25 and again from r29, and when given `from` MUST be 0 or more and `per` 1 or more. `maxEdgeCards` (r24) is how many hand and crib cards one set may pick together; missing means no limit, and when given it MUST be 1 or more. `game.turns` (r23) is how many match turns a game has; missing means 1. `game.maxHands` is the most hands a game around the maze deals (The game around the maze); missing means 15, and when given it MUST be 1 or more. `run` (r29) is revision 2's run (The run): `hands` is a timed run's length (1 or more), and each mode's target is `start` + `rise` × (hand − 1), plus `cribUplift` on a crib hand, all 0 or more; missing means no runs. The numbers come from `cribmaze-sim grid-run` (stats.md › Run targets). `deck.shared` picks one shared deck or one each; `deck.minSize` is the smallest a burn can leave the deck, and MUST be 25 or more. `maxPick` (r28) caps the pick limit, however many reaches and keys raise it; missing means no cap, and it MUST be given when `key` is a known special. `specials.key` (r28) is the key joker: the cards it adds, how often it lasts the game against a while (`lasts`, weights for `game` and `timed`, nothing else), and a timed key's seconds as for a reach. The key isn't in `start`, so a player gets one from a prize, an opening bonus or a reveal. A `cardBudget` of 0 means the whole stock. `timerSeconds` of 0 means no timer. Multipliers are whole percents (150 is ×1.5), so every language computes the same steps.
 
 ### jokers.json
 
@@ -1022,6 +1038,11 @@ Every client's cue motions and waits (from spec 3). The engine doesn't read it; 
       "look":  { "type": "easeOut", "ms": 300 },
       "wedge": { "type": "linear", "ms": 1000 },
       "pulse": { "type": "easeInOut", "ms": 600, "repeat": true }
+    },
+    "screens": {
+      "fade":   { "type": "easeInOut", "ms": 700 },
+      "cut":    { "type": "spring", "ms": 450, "bounce": 0.25 },
+      "target": { "type": "easeOut", "ms": 400 }
     }
   },
   "waits": {

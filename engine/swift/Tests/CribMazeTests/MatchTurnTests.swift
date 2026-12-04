@@ -404,9 +404,11 @@ func json<T: Encodable>(_ v: T) -> String { let e = JSONEncoder(); e.outputForma
         #expect((16...24).allSatisfy { t.state.power[$0] == c.rules.match.edgePower.start })
     }
 
-    // r26/r27: a power joker for every 5 points past 6, for each count on its own.
+    // r26/r27: a power joker for every 5 points past 6, for each count on its own. Revision 2
+    // (r29) cut the bonus from rules.json; the engine still plays it when a config has one.
     @Test func aHighCountWinsPowerJokers() throws {
-        let c = try loadConfig()
+        var c = try loadConfig()
+        c.rules.match.opening?.bonus = .init(from: 6, per: 5)
         var setup = TurnSetup(seed: 3, dealer: true, warned: true, fixedHand: ["5H", "5D", "10S", "JC"], fixedStarter: "5C")
         setup.fixedCrib = ["AH", "2H", "3H", "4H"]
         let (t, ev) = MatchTurn.start(config: c, setup: setup)

@@ -14,7 +14,7 @@ public enum CribMazeGame: GameRules {
     public static let gameID = "crib-maze"
     public static var rulesVersion: String { MatchTurn.rulesVersion }
     /// Keep in step with `specVersion` in cribbage/minigames/spec.json (spec.test.js checks it).
-    public static let specVersion = 20
+    public static let specVersion = 21
 
     /// The config files, plus who deals first. Encoded flat, so a record's config reads like the files.
     public struct Config: Codable, Sendable, Equatable {
@@ -25,23 +25,29 @@ public enum CribMazeGame: GameRules {
         /// the game is `game.turns` hands and only the player's grid turn is played. Written to a
         /// record's header only when on.
         public var mazeGame: Bool
-        public init(_ files: CribMaze.Config, firstDealer: Bool = true, mazeGame: Bool = false) {
-            self.files = files; self.firstDealer = firstDealer; self.mazeGame = mazeGame
+        /// Revision 2's run (r29, engine.md › The run): `timed` or `endless`, or none for a game of
+        /// `game.turns` turns. Needs `run` in rules.json, and no maze. Written to a record's header
+        /// only when set.
+        public var run: String?
+        public init(_ files: CribMaze.Config, firstDealer: Bool = true, mazeGame: Bool = false, run: String? = nil) {
+            self.files = files; self.firstDealer = firstDealer; self.mazeGame = mazeGame; self.run = run
         }
 
-        enum Keys: String, CodingKey { case firstDealer, mazeGame }
+        enum Keys: String, CodingKey { case firstDealer, mazeGame, run }
         public init(from decoder: Decoder) throws {
             files = try CribMaze.Config(from: decoder)
             try files.validate()
             let c = try decoder.container(keyedBy: Keys.self)
             firstDealer = try c.decode(Bool.self, forKey: .firstDealer)
             mazeGame = try c.decodeIfPresent(Bool.self, forKey: .mazeGame) ?? false
+            run = try c.decodeIfPresent(String.self, forKey: .run)
         }
         public func encode(to encoder: Encoder) throws {
             try files.encode(to: encoder)
             var c = encoder.container(keyedBy: Keys.self)
             try c.encode(firstDealer, forKey: .firstDealer)
             if mazeGame { try c.encode(true, forKey: .mazeGame) }
+            if let run { try c.encode(run, forKey: .run) }
         }
     }
 
@@ -142,6 +148,14 @@ public enum CribMazeGame: GameRules {
         case match(MatchEvent)
         case handEnd(result: TurnResult)
         case gameEnd(hands: Int, steps: Int)
+        /// A run's cut for the crib (r29): each side's card, the ties cut again, and whether the
+        /// player has the crib.
+        case cut(player: CardRef, bot: CardRef, recuts: Int, crib: Bool)
+        /// A run's target for the hand (r29), set after the cut.
+        case target(hand: Int, steps: Int, crib: Bool)
+        /// A run is over (r29): after the last hand of a timed run, or a missed target. `cleared`
+        /// says every target was made.
+        case runEnd(mode: String, hands: Int, steps: Int, cleared: Bool)
         /// A bot's own grid turn, played off screen before the player's: its result only.
         case botTurn(seat: Int, steps: Int, best: Int?, tier: String?, prize: String?, made: [CardRef], burned: [CardRef], tray: [String: Int])
         /// A seat's plays for the maze, biggest first, and the 4 cards it kept, once every grid turn is over.
@@ -154,12 +168,18 @@ public enum CribMazeGame: GameRules {
         public let steps: Int
     }
 
+    /// The run's mode, when the game is a run (rules.json has `run`, and no maze).
+    static func runMode(_ config: Config) -> String? {
+        guard let r = config.run, !config.mazeGame, config.files.rules.run != nil, ["timed", "endless"].contains(r) else { return nil }
+        return r
+    }
+
     // MARK: Rules
 
     public static func start(_ config: Config, players: [PlayerSeat], dice: inout Dice) -> (State, [Event]) {
         let bots = config.mazeGame ? max(0, players.count - 1) : 0
         let g = MatchGame(config: config.files, seed: dice.seed, firstDealer: config.firstDealer, bots: bots,
-                          maxHands: config.mazeGame ? (config.files.rules.game?.maxHands ?? 15) : nil)
+                          maxHands: config.mazeGame ? (config.files.rules.game?.maxHands ?? 15) : nil, mode: runMode(config))
         var state = State(config: config, players: players, game: g)
         var ev: [Event] = [.gameStart(hands: g.turns, shared: g.shared, firstDealer: g.firstDealer, deckSize: g.deck.count)]
         if config.mazeGame, let mc = config.files.maze {
@@ -173,10 +193,18 @@ public enum CribMazeGame: GameRules {
     public static func apply(_ action: Action, by player: PlayerID?, to state: inout State, dice: inout Dice) throws -> [Event] {
         switch (action, state.stage) {
         case (.startHand(let o), .ready), (.startHand(let o), .handOver):
+            state.hand = state.game.turn
+            dice.reseed(state.game.turnSeed)
+            // A run (r29) cuts for the crib before the deal, on its own stream.
+            var cut: Event?
+            if state.game.mode != nil {
+                let c = MatchGame.cut(state.game.deck.cards, dice: &dice)
+                state.game.setCut(player: c.player, bot: c.bot)
+                cut = .cut(player: CardRef(c.player), bot: CardRef(c.bot), recuts: c.recuts, crib: state.game.dealer)
+            }
             let g = state.game
-            state.hand = g.turn
-            dice.reseed(g.turnSeed)
             var ev: [Event] = [.handStart(hand: g.turn, seed: String(g.turnSeed), dealer: g.dealer, deckSize: g.deck.count, options: o)]
+            if let cut, let target = g.target(crib: g.dealer) { ev += [cut, .target(hand: g.turn, steps: target, crib: g.dealer)] }
             if o.deal && o.fixedHand == nil {
                 let dealt = Deal.deal(dice: &dice, deck: g.deck.cards, botDeck: g.botDeck?.cards, players: g.seats)
                 let botThrown = Deal.classicKeep(dealt.bot, scoring: state.config.files.rules.scoring).thrown
@@ -257,6 +285,8 @@ public enum CribMazeGame: GameRules {
         var c = state.config.files
         if let b = o.cardBudget { c.rules.match.cardBudget = b }
         if let s = o.timerSeconds { c.rules.match.timerSeconds = s }
+        // An endless run has no clock.
+        if state.game.mode == "endless" { c.rules.match.timerSeconds = 0 }
         state.turnEvents = []
         let (t, e) = MatchTurn.start(config: c, setup: setup, dice: dice)
         dice = t.dice
@@ -276,6 +306,9 @@ public enum CribMazeGame: GameRules {
         ev.append(.handEnd(result: r))
         if state.game.over {
             state.stage = .over(t)
+            if let mode = state.game.mode {
+                ev.append(.runEnd(mode: mode, hands: state.game.results.count, steps: state.game.steps, cleared: !state.game.missed))
+            }
             ev.append(.gameEnd(hands: state.game.results.count, steps: state.game.steps))
         } else {
             state.stage = .handOver(t)
@@ -445,8 +478,11 @@ extension CribMazeGame.Event: Codable {
         case gameEnd(hands: Int, steps: Int)
         case botTurn(seat: Int, steps: Int, best: Int?, tier: String?, prize: String?, made: [CardRef], burned: [CardRef], tray: [String: Int])
         case handPlays(seat: Int, plays: [MazePlay], kept: [CardRef])
+        case cut(player: CardRef, bot: CardRef, recuts: Int, crib: Bool)
+        case target(hand: Int, steps: Int, crib: Bool)
+        case runEnd(mode: String, hands: Int, steps: Int, cleared: Bool)
     }
-    private static let ownKeys: Set<String> = ["gameStart", "handStart", "deal", "discard", "handEnd", "gameEnd", "botTurn", "handPlays"]
+    private static let ownKeys: Set<String> = ["gameStart", "handStart", "deal", "discard", "handEnd", "gameEnd", "botTurn", "handPlays", "cut", "target", "runEnd"]
 
     public init(from decoder: Decoder) throws {
         if let k = try firstKey(decoder), MazeEvent.names.contains(k) { self = .maze(try MazeEvent(from: decoder)); return }
@@ -460,6 +496,9 @@ extension CribMazeGame.Event: Codable {
         case .gameEnd(let h, let s): self = .gameEnd(hands: h, steps: s)
         case .botTurn(let a, let b, let c, let d, let e, let f, let g, let h): self = .botTurn(seat: a, steps: b, best: c, tier: d, prize: e, made: f, burned: g, tray: h)
         case .handPlays(let a, let b, let c): self = .handPlays(seat: a, plays: b, kept: c)
+        case .cut(let p, let b, let r, let c): self = .cut(player: p, bot: b, recuts: r, crib: c)
+        case .target(let h, let s, let c): self = .target(hand: h, steps: s, crib: c)
+        case .runEnd(let m, let h, let s, let c): self = .runEnd(mode: m, hands: h, steps: s, cleared: c)
         }
     }
 
@@ -476,6 +515,9 @@ extension CribMazeGame.Event: Codable {
         case .gameEnd(let h, let s): own = .gameEnd(hands: h, steps: s)
         case .botTurn(let a, let b, let c, let d, let e, let f, let g, let h): own = .botTurn(seat: a, steps: b, best: c, tier: d, prize: e, made: f, burned: g, tray: h)
         case .handPlays(let a, let b, let c): own = .handPlays(seat: a, plays: b, kept: c)
+        case .cut(let p, let b, let r, let c): own = .cut(player: p, bot: b, recuts: r, crib: c)
+        case .target(let h, let s, let c): own = .target(hand: h, steps: s, crib: c)
+        case .runEnd(let m, let h, let s, let c): own = .runEnd(mode: m, hands: h, steps: s, cleared: c)
         }
         try own.encode(to: encoder)
     }

@@ -39,6 +39,8 @@ public struct TurnResult: Codable, Sendable, Equatable {
     public let made: [CardRef]
     public let burned: [CardRef]
     public let deckSize: Int
+    /// In a run (r29), the hand's target; the hand is made when its steps reach it.
+    public var target: Int? = nil
 }
 
 public struct MatchGame: Codable, Sendable, Equatable {
@@ -64,12 +66,24 @@ public struct MatchGame: Codable, Sendable, Equatable {
     public private(set) var botKeyCards: [Int] = []
     /// A game around the maze ends when a token reaches the goal, before its last hand.
     public internal(set) var ended = false
+    /// Revision 2's run (r29, engine.md › The run): `timed` or `endless`, or none for a game of
+    /// `game.turns` turns. A timed run is `run.hands` hands (`turns`); an endless run has no limit
+    /// (`turns` is 0).
+    public let mode: String?
+    let run: RulesConfig.Run?
+    /// In a run, who has the crib this hand, from the hand's cut (seat 0 or 1).
+    public private(set) var cutSeat: Int?
+    /// In a run, a hand missed its target, which ends the run.
+    public private(set) var missed = false
 
     /// `bots` is how many bots play grid turns of their own (a game around the maze); `maxHands`
     /// then replaces `game.turns` as the most hands the game deals.
-    public init(config: Config, seed: UInt64, firstDealer: Bool = true, bots: Int = 0, maxHands: Int? = nil) {
+    public init(config: Config, seed: UInt64, firstDealer: Bool = true, bots: Int = 0, maxHands: Int? = nil, mode: String? = nil) {
         self.seed = seed
-        turns = maxHands ?? config.rules.game?.turns ?? 1
+        let run = mode == nil ? nil : config.rules.run
+        self.mode = run == nil ? nil : mode
+        self.run = run
+        if let run, let mode { turns = mode == "endless" ? 0 : run.hands } else { turns = maxHands ?? config.rules.game?.turns ?? 1 }
         botTrays = [[String: Int]](repeating: config.rules.specials.start, count: bots)
         botKeyCards = [Int](repeating: 0, count: bots)
         shared = config.rules.deck?.shared ?? true
@@ -81,13 +95,14 @@ public struct MatchGame: Codable, Sendable, Equatable {
 
     /// The turn being played or to play next, from 1.
     public var turn: Int { results.count + 1 }
-    public var over: Bool { ended || results.count >= turns }
+    public var over: Bool { ended || missed || (turns > 0 && results.count >= turns) }
     public var steps: Int { results.reduce(0) { $0 + $1.steps } }
     /// How many seats are dealt in: 2, or 3 when two bots play grid turns of their own.
     public var seats: Int { botTrays.count == 2 ? 3 : 2 }
     /// The dealing seat this turn: seat 0 (the player) or seat 1 deals the first, as `firstDealer`
     /// says, and the deal passes to the next seat (seat + 1, wrapping).
-    public var dealerSeat: Int { ((firstDealer ? 0 : 1) + results.count) % seats }
+    /// In a run, the hand's cut decides instead (`cutSeat`).
+    public var dealerSeat: Int { cutSeat ?? ((firstDealer ? 0 : 1) + results.count) % seats }
     /// Whether the player deals this turn.
     public var dealer: Bool { dealerSeat == 0 }
 
@@ -144,6 +159,33 @@ public struct MatchGame: Codable, Sendable, Equatable {
         for (i, t) in trays.dropFirst().enumerated() where i < botTrays.count { botTrays[i] = t }
     }
 
+    /// In a run, this hand's target: the mode's `start` + `rise` × (hand − 1), plus `cribUplift`
+    /// when the player has the crib. None outside a run.
+    public func target(crib: Bool) -> Int? {
+        guard let run, let mode else { return nil }
+        let c = run.curve(mode)
+        return c.start + c.rise * (turn - 1) + (crib ? run.cribUplift : 0)
+    }
+
+    /// The cut for the crib (r29, engine.md › The run › The cut): from the game's deck in ID order,
+    /// the player cuts a card (stream `cut`, purpose `player`, below the deck's size), then the bot
+    /// cuts one of the rest (purpose `bot`, below one less; the rest keep their order). The lower
+    /// rank has the crib (ace low); on a tie both cut again. `recuts` counts the ties.
+    public static func cut(_ deck: [Card], dice: inout Dice) -> (player: Card, bot: Card, recuts: Int) {
+        precondition(Set(deck.map(\.rank)).count > 1, "a cut needs two ranks")
+        var recuts = 0
+        while true {
+            var rest = deck
+            let p = rest.remove(at: dice.below(rest.count, stream: "cut", purpose: "player"))
+            let b = rest[dice.below(rest.count, stream: "cut", purpose: "bot")]
+            if p.rank != b.rank { return (p, b, recuts) }
+            recuts += 1
+        }
+    }
+
+    /// Sets who has the crib this hand, from the cut.
+    public mutating func setCut(player: Card, bot: Card) { cutSeat = player.rank < bot.rank ? 0 : 1 }
+
     /// This turn's deal, from the game's deck (and the bot's own, when decks aren't shared).
     public func deal() -> Dealt { Deal.deal(seed: turnSeed, deck: deck.cards, botDeck: botDeck?.cards, players: seats) }
 
@@ -182,8 +224,10 @@ public struct MatchGame: Codable, Sendable, Equatable {
         var tier: String?, prize: String?
         for e in events { if case .prizeWon(let ti, _, _, let special) = e { tier = ti; prize = special } }
         if let p = prize { tray[p, default: 0] += 1 }
+        let target = target(crib: dealer)
         let r = TurnResult(turn: turn, dealer: dealer, steps: t.state.steps, best: t.state.bestPoints, tier: tier, prize: prize,
-                           made: t.state.made.map(CardRef.init), burned: t.state.burned.map(CardRef.init), deckSize: deck.count)
+                           made: t.state.made.map(CardRef.init), burned: t.state.burned.map(CardRef.init), deckSize: deck.count, target: target)
+        if let target, t.state.steps < target { missed = true }
         results.append(r)
         return r
     }

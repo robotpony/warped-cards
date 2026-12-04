@@ -1,6 +1,6 @@
 # Crib RPG: Rules
 
-Status: draft 7, 2026-11-17. Match turns follow match rules r28. Values marked "to tune" are starting guesses that the simulator and playtesting will change. Anything not designed yet is marked "Not designed yet". Design reasons and open questions are in [concept.md](concept.md).
+Status: draft 8, 2026-12-03. Match turns follow match rules r29. From r29 the beta plays revision 2's run (The run, below; [revision-2.md](revision-2.md)); the maze and pegging sections describe the maze game, shelved on 2026-12-03 ([shelved/maze.md](../../shelved/maze.md)). Values marked "to tune" are starting guesses that the simulator and playtesting will change. Anything not designed yet is marked "Not designed yet". Design reasons and open questions are in [concept.md](concept.md).
 
 ## Overview
 
@@ -11,6 +11,33 @@ The first token to reach the goal wins.
 - Players: 2 or 3 (you and one or two computer players)
 - Deck: one shared deck, starting as a standard 52-card deck plus extra cards: the title card, a blank card, and 0 or more jokers, decided each round when the deck is shuffled
 - Length: about 6 to 12 rounds, like cribbage (the maze's size is tuned for it)
+
+## The run
+
+Revision 2 (r29) makes the scoring grid the whole game: a solo run of hands, each with a target to beat.
+
+```
+A run ........................................... timed: 8 hands
+
+  Every hand
+    Cut for the crib ... you and the computer each cut; the low card has the crib
+    Target ............. shown before the deal; higher on a hand with the crib
+    Deal and discard ... 6 cards, sort them, throw 2 to the crib (see 1)
+    The show ........... your hand, and the crib if it's yours, counted as steps
+    The grid ........... trace sets until the clock, a cleared board or no sets left
+    Result ............. made it: surplus, clearing bonus, prize; missed: the run ends
+```
+
+- **Pick a game.** Timed (the default): the grid has a 3 minute clock, and the run is 8 hands. Endless: no clock, so the stock is the limit, and targets keep rising until you miss one. Challenges are coming later.
+- **The cut.** Before each deal, you and the computer each cut a card from the deck. The lower card (ace low) has the crib this hand; on a tie, cut again. The computer is there only to cut, deal and throw to the crib.
+- **The target.** Every step you score in the hand counts toward it: the show, every set and the clearing bonus. A bar on the grid fills toward it and lights once you pass it. Targets rise each hand and are higher when you have the crib (to tune: they come from the simulator, `stats.md` › Run targets).
+- **The result.** Make the target and the steps past it are your surplus; for now surplus is only shown, and the shop that will spend it comes later. Miss it and the run ends at once.
+- **Clearing the board.** Playing every card on the board ends the turn with a clearing bonus of 20 steps (to tune).
+- **The prize.** Your best set still wins a power joker, as in Ending the turn.
+- **The deck lasts the run.** Cards a joker makes stay in, burned cards stay out, and power jokers carry from hand to hand.
+- **Score.** A run's score is its total steps; an endless run also counts the hands you reached.
+
+The rest of these rules apply to the run where they cover the deal, the show and the grid. There is no opening bonus from r29.
 
 ## How a game fits together
 
@@ -92,13 +119,12 @@ A turn at a glance:
 
 #### Setting up
 
-The match turn's own phases (the show, the grid intro, the grid, the turn end) are listed with the rest of the game's in [concept.md › Phases](concept.md#phases).
+The match turn's own phases (the show, the grid, the turn end) are listed with the rest of the game's in [concept.md › Phases](concept.md#phases).
 
 1. Shuffle every card that isn't in a hand, the crib or the starter. This is the stock.
 2. Lay your hand along the bottom, in the order you sorted it, and the starter in the corner. The dealer lays the crib down the side; for anyone else the side stays empty, so the crib is the dealer's advantage.
-3. The show: count your hand with the starter, as in a classic show: fifteens, pairs, runs, a flush of your 4 cards (5 if the starter matches) and his nobs. If you dealt, count the crib the same way; a crib flush needs all 5 cards. Each count moves you that many steps. A card a joker made still multiplies its count, but edge power doesn't, nothing powers up, and the count is never your best set. A big count wins power jokers: 1 for every 5 points past 6, so 11 wins 1, 16 wins 2, 21 wins 3 and 26 wins 4 (to tune; r27). The hand and crib are ranked apart, and the jokers are picked like a prize, straight into your power jokers for this turn.
-4. On a game's first turn, a card then says what the grid is for. Tap Start to go on.
-5. Deal a 4 x 4 grid face up from the stock. The timer starts.
+3. The show: count your hand with the starter, as in a classic show: fifteens, pairs, runs, a flush of your 4 cards (5 if the starter matches) and his nobs. If you dealt, count the crib the same way; a crib flush needs all 5 cards. Each count moves you that many steps. A card a joker made still multiplies its count, but edge power doesn't, nothing powers up, and the count is never your best set. A big count no longer wins power jokers (the opening bonus of r26 and r27 is cut in r29).
+4. Deal a 4 x 4 grid face up from the stock. The timer starts. (The card that said what the grid is for is gone in r29; a first-run tutorial may come later.)
 
 #### Tracing a set
 
@@ -210,7 +236,7 @@ Your power jokers are one set for the whole game: the same cards work on the sco
 | Burn (flame) | Tap a grid card. It leaves the board and the deck for the rest of the game, scoring nothing. The deck can't be burned below 40 cards (to tune) | Set a fire on a cell on another player's way, within 10 steps of them. The next token through loses 1 or 2 plays; one that stops on it loses 4 or 5. Then it's out. Plays it can't take come off the next round. The walk pauses on the fire while a card shows what burnt, then goes on |
 | Key | Tap it and it works at once: your hand size goes up by 1. One time in 4 that lasts the rest of the game; otherwise it lasts a while, like a reach (usually about 20 seconds), with its countdown over the key card. It stacks with reaches and other keys (odds to tune from stats) | Works by itself: one play goes past a door of another suit |
 
-You start the game with 2 swappers, 1 bomb, 1 reach and 1 burn (to tune), and no key. You get more, keys included, from prizes, hand and crib bonuses, jokers and the shop.
+You start the game with 2 swappers, 1 bomb, 1 reach and 1 burn (to tune), and no key. You get more, keys included, from prizes, jokers and the shop (hand and crib bonuses gave them before r29).
 
 - Special jokers you start with, win as prizes or buy last the whole game; what you don't use carries over to your next turn.
 - Special jokers made by a joker's reveal last only for that round.
@@ -266,7 +292,7 @@ Not designed yet: items; the title and blank card prizes; how many jokers a roun
 |---|---|
 | The stock is empty or your card budget is used | Nothing refills. Gaps stay empty and you play out the cards left |
 | No set on the board can score | The game says so. Use a special joker, or end your turn |
-| You clear the board (every grid card gone) | The turn ends with a clear-board bonus (to tune; the mock gives 10 steps) |
+| You clear the board (every grid card gone) | The turn ends with a clearing bonus of 20 steps (to tune; 10 before r29) |
 | The timer runs out | The turn ends |
 | No sets are left on the board | With no power jokers, the turn ends. With some, you have 25 seconds to use one (to tune), shown on the clock; a joker that opens up a set stops the count |
 

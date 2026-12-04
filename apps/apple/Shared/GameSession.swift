@@ -40,7 +40,22 @@ struct TurnSettings: Equatable {
     var mazeGame = false  // a game around the maze (maze.md), shelved 2026-12-03 (shelved/maze.md): a bot's grid turn, then the maze, hand after hand
     var mazeStyle = "balanced"   // the bots' maze style, from bots.json › maze
     var bots = 1          // bots in a maze game: 1, or 2 for the 3-player deal (next new game)
+    /// Revision 2's run (revision-2.md): "timed" or "endless", picked on the game choice screen.
+    /// Nil plays the old game of grid turns, which the snapshot tools and the demo still use.
+    var run: String?
 }
+
+/// A run's cut for the crib and the hand's target, shown before the deal (ui.md › Scene: Cut).
+struct CutState {
+    let player: Card, bot: Card
+    let recuts: Int
+    let crib: Bool
+    let hand: Int, hands: Int
+    let target: Int
+}
+
+/// Which screen the app shows: the title, the game choice, or play (ui.md › Scene: Title).
+enum Screen { case title, choose, play }
 
 /// The deal before a turn: your 6, the 2 you've picked for the crib, and the hint, if one showed.
 struct DealState {
@@ -154,23 +169,6 @@ final class GameSession {
     /// The step count while the opening count plays, before its steps have landed; nil shows the turn's.
     private(set) var stepsShown: Int?
     var shownSteps: Int { stepsShown ?? state?.steps ?? 0 }
-    /// The grid intro (0.20.0): after the opening count, a card saying what the grid is for, held
-    /// until Start is tapped. Nil when it isn't showing.
-    struct GridIntro: Equatable { let counted: String; let steps: Int; let starterJoins: Bool; let maxEdgeCards: Int?; let timerSeconds: Int }
-    private(set) var gridIntro: GridIntro?
-    private var introResume: CheckedContinuation<Void, Never>?
-    /// Start on the grid intro: the grid deals in and the timer starts.
-    func startGrid() { gridIntro = nil; introResume?.resume(); introResume = nil }
-    func snapshotIntro() {
-        guard let t = turn else { return }
-        gridHidden = true; gridIntro = intro(t)
-    }
-    private func intro(_ t: MatchTurn) -> GridIntro {
-        let crib = events.contains { if case .opening("crib", _, _, _, _, _, _, _) = $0 { true } else { false } }
-        let m = t.config.rules.match
-        return GridIntro(counted: crib ? "hand and crib" : "hand", steps: t.state.totals.openingSteps, starterJoins: m.starterJoins ?? false,
-                         maxEdgeCards: m.maxEdgeCards, timerSeconds: m.timerSeconds)
-    }
 
     /// The opening bonus (r26): the tray as shown while the counts play, before their jokers land.
     private(set) var trayShown: [String: Int]?
@@ -231,8 +229,36 @@ final class GameSession {
             config = try Config.load(from: folder)
             timing = BreakdownTiming.load(from: folder)
         } catch { loadError = "\(error)" }
+    }
+
+    // MARK: Screens
+
+    /// The title first; no game is dealt until a mode is picked.
+    var screen: Screen = .title
+    /// Tap on the title: the game choice fades in.
+    func toChoose() {
+        timerTask?.cancel(); reachTask?.cancel(); deadTask?.cancel(); hintTask?.cancel()
+        withAnimation(fx.motions.screens.fade.animation()) { screen = .choose }
+    }
+    /// A mode on the game choice screen: a new run.
+    /// Snapshots only: both modes' first target, so a missed hand can be shown.
+    func setRunStart(_ t: Int) { config?.rules.run?.timed.start = t; config?.rules.run?.endless.start = t }
+    func startRun(_ mode: String) {
+        settings.run = mode
         newGame()
     }
+    /// A card the game's deck holds, from an event's reference.
+    private func card(_ r: CardRef) -> Card? { run?.state.game.deck.cards.first { $0.id == r.id } }
+    /// The run's mode, if this game is a run.
+    var runMode: String? { game?.mode }
+    /// The cut and target, shown before the deal; nil once you've tapped Deal.
+    private(set) var cutShown: CutState?
+    /// This hand's target in a run, from its `target` event.
+    private(set) var target: Int?
+    /// The run's end, from `runEnd`: whether every target was made.
+    private(set) var runCleared: Bool?
+    /// From the cut to the deal.
+    func toDeal() { withAnimation(fx.motions.screens.fade.animation()) { cutShown = nil } }
 
     var state: MatchState? { turn?.state }
     /// Whether the player deals this turn (it alternates through a game).
@@ -335,8 +361,9 @@ final class GameSession {
         seed = fixed ?? UInt64(seedText) ?? UInt64.random(in: 1...999_999)   // app only: the engine never draws its own randomness
         seedText = ""
         c.rules.deck = .init(shared: settings.sharedDeck, minSize: c.rules.deck?.minSize)
-        let maze = settings.mazeGame && c.maze != nil
-        let (r, opening) = GameRun<CribMazeGame>.start(.init(c, firstDealer: settings.dealer, mazeGame: maze), seed: seed,
+        let maze = settings.mazeGame && c.maze != nil && settings.run == nil
+        screen = .play; runCleared = nil
+        let (r, opening) = GameRun<CribMazeGame>.start(.init(c, firstDealer: settings.dealer, mazeGame: maze, run: settings.run), seed: seed,
                                                        players: [.human(0), .bot(1, level: maze ? "medium" : "classic")] + (maze && settings.bots == 2 ? [.bot(2, level: "medium")] : []))
         mazeScene.reset()
         run = r; game = r.state.game; clockBase = .zero; clockSince = clockPaused ? nil : .now; botDice = Dice(seed: seed); savedRecord = nil
@@ -358,14 +385,27 @@ final class GameSession {
         mazeScene.reset(); botResults = []; handPlays = [:]; botsFirst = nil
         let strong = settings.hand == "strong"
         // A game around the maze always deals: the bot's grid turn plays from its own 4 kept cards.
-        let options = CribMazeGame.HandOptions(deal: (settings.deal || mazeGame) && !strong, fixedHand: strong ? ["4H", "5C", "6D", "JS"] : nil, fixedStarter: strong ? "5S" : nil,
+        // A run always deals: the cut and the target come before it.
+        let options = CribMazeGame.HandOptions(deal: (settings.deal || mazeGame || settings.run != nil) && !strong, fixedHand: strong ? ["4H", "5C", "6D", "JS"] : nil, fixedStarter: strong ? "5S" : nil,
                                                cardBudget: settings.budget, timerSeconds: settings.timer ? nil : 0)
         guard let step = act(.startHand(options)) else { return }
+        cutShown = nil; target = nil
+        var cut: (Card, Card, Int, Bool)?
+        for e in step.events {
+            switch e {
+            case .cut(let p, let b, let n, let crib):
+                if let pc = card(p), let bc = card(b) { cut = (pc, bc, n, crib) }
+            case .target(let h, let t, _):
+                target = t
+                if let (p, b, n, crib) = cut { cutShown = CutState(player: p, bot: b, recuts: n, crib: crib, hand: h, hands: g.turns, target: t) }
+            default: break
+            }
+        }
         if case .dealing(let dealt, let botThrown, _) = run?.state.stage {
             // Deal first: the turn starts once you've thrown to the crib.
             timerTask?.cancel(); reachTask?.cancel(); deadTask?.cancel()
             turn = nil; events = []; feed = []; breakdown = nil; selection = []; warning = nil; toast = nil; info = nil
-            turnGen += 1; gridHidden = false; gridShown = nil; fillPattern = nil; stepsShown = nil; trayShown = nil; busy = false; startGrid()
+            turnGen += 1; gridHidden = false; gridShown = nil; fillPattern = nil; stepsShown = nil; trayShown = nil; busy = false
             playback.reset()
             dealing = DealState(dealt: dealt, botThrown: botThrown, scoring: config?.rules.scoring ?? Scoring())
             watchHint()
@@ -378,7 +418,7 @@ final class GameSession {
     /// Shows the turn a step started.
     private func begin(_ step: Step<CribMazeGame>) {
         guard let t = run?.state.turn else { return }
-        turnGen += 1; gridHidden = false; gridShown = nil; fillPattern = nil; stepsShown = nil; trayShown = nil; busy = false; startGrid()
+        turnGen += 1; gridHidden = false; gridShown = nil; fillPattern = nil; stepsShown = nil; trayShown = nil; busy = false
         playback.reset(); info = nil; deadTask?.cancel(); graceLeft = nil; reachTask?.cancel(); reachTask = nil; reachLeft = [:]; keyReaches = []
         let ev = step.events.compactMap(\.matchEvent)
         turn = t; events = ev; feed = []; breakdown = nil; mode = .trace; selection = []; armedSource = nil; warning = nil; toast = nil
@@ -428,14 +468,6 @@ final class GameSession {
             }
             self.trayShown = nil
             guard self.turnGen == gen else { return }
-            // The grid intro: what the grid is for, until Start, on the game's first turn only
-            // (the demo and films don't wait).
-            if !self.playback.autoContinue, !self.fillOnly, (self.game?.results.isEmpty ?? true) {
-                self.hideToast()
-                withAnimation(fx.motions.breakdown.tally.animation()) { self.gridIntro = self.intro(t) }
-                await withCheckedContinuation { self.introResume = $0 }
-                guard self.turnGen == gen else { return }
-            }
             // The grid fills in, in the turn's pattern (ui.md › The grid fills).
             let (pattern, groups) = self.fillPlan()
             self.fillPattern = pattern; self.gridShown = []; self.gridHidden = false
@@ -479,6 +511,7 @@ final class GameSession {
             run = r
             for e in step.events {
                 switch e {
+                case .runEnd(_, _, _, let cleared): runCleared = cleared
                 case .botTurn: botResults.append(e)
                 case .handPlays(let seat, let plays, _): handPlays[seat] = plays
                 default: break

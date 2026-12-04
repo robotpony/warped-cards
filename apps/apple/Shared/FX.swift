@@ -41,7 +41,9 @@ struct FX: Decodable {
         struct Deal: Decodable { let card, `throw`, starter: MotionSpec }
         struct Breakdown: Decodable { let fade, setLeave, rowFly, banner, tally, tallyLine, light, unlight, powerUp, totalFly: MotionSpec }
         struct Clock: Decodable { let look, wedge, pulse: MotionSpec }
-        let board: Board, hint: Hint, deal: Deal, breakdown: Breakdown, clock: Clock
+        /// Revision 2's screens: the title and game choice fading, the cut's cards, the target bar.
+        struct Screens: Decodable { let fade, cut, target: MotionSpec }
+        let board: Board, hint: Hint, deal: Deal, breakdown: Breakdown, clock: Clock, screens: Screens
     }
     struct Waits: Decodable {
         struct Speed: Decodable, Hashable { let name: String; let ms: Double }
